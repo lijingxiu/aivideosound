@@ -1,0 +1,42 @@
+vue-electron-app/src/views/QuickVideoTranslateTasksView.vue
+  9774936556e76016 145,277,285-295,301,436-437,471-472,496-497,502,509-516,522-532
+vue-electron-app/src/App.vue
+  9774936556e76016 6-13,68,106-130,132-135,144-146,193-209
+vue-electron-app/src/views/QuickVideoTranslateView.vue
+  9774936556e76016 62-70,266-270,654-661
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "bzl_git_version": "0.1.51",
+  "base_commit_sha": "c27f82f4ea8bee25fc9bd428c6a9975de626e087",
+  "prompts": {
+    "3b289d9ca6937e2c": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "f9cdda27-d3f1-40af-ac3a-e7a648fb2596",
+        "model": "grok-4.7",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/f9cdda27-d3f1-40af-ac3a-e7a648fb2596/f9cdda27-d3f1-40af-ac3a-e7a648fb2596.jsonl",
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "9774936556e76016": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c9149e82-bea2-48b8-b843-bcad94824707",
+        "model": "grok-4.7",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/c9149e82-bea2-48b8-b843-bcad94824707/c9149e82-bea2-48b8-b843-bcad94824707.jsonl",
+      "total_additions": 272,
+      "total_deletions": 82,
+      "accepted_lines": 120,
+      "overriden_lines": 0
+    }
+  }
+}
