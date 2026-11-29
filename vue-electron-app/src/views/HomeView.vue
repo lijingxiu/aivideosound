@@ -172,7 +172,7 @@ export default {
       this.loading = true
       try {
         const response = await fetchProjectList({
-          pageOffset: this.currentPage - 1,
+          pageOffset: (this.currentPage - 1) * this.pageSize,
           pageLimit: this.pageSize,
           name: this.searchKeyword.trim()
         })

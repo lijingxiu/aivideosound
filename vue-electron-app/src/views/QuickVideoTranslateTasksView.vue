@@ -595,7 +595,7 @@ export default {
           fontsDir
         }, () => {
           downloading = false
-          setState('压制中', 'running')
+          setState('导出中', 'running')
           this.persistExportState()
         })
         setState('完成', 'success')

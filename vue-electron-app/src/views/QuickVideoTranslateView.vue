@@ -12,42 +12,50 @@
       </div>
 
       <div class="table-wrap">
-        <el-table :data="projectRows" border size="small" class="data-table">
-          <el-table-column prop="name" label="项目名称" min-width="180">
+        <el-table :data="projectRows" size="small" class="data-table">
+          <el-table-column prop="name" label="项目名称" min-width="150">
             <template #default="scope">
               <div class="project-name" role="link" tabindex="0" @click="enterProject(scope.row)" @keyup.enter="enterProject(scope.row)">
                 <AppIcon name="folder" :size="18" color="#ff7a00" />{{ scope.row.name }}
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="sourceLanguage" label="源语言" min-width="80" />
-          <el-table-column prop="targetLanguage" label="目标语言" min-width="80" />
-          <el-table-column prop="materialCount" label="素材数量" min-width="80" />
-          <el-table-column label="翻译方式" min-width="100">
+          <el-table-column prop="sourceLanguage" label="源语言" />
+          <el-table-column prop="targetLanguage" label="目标语言" />
+          <el-table-column prop="materialCount" label="素材数量" width="60" />
+          <el-table-column label="翻译方式">
             <template #default="scope">{{ scope.row.translation }}</template>
           </el-table-column>
-          <el-table-column label="配音" min-width="100">
+          <el-table-column label="配音">
             <template #default="scope">{{ scope.row.voiceover }}</template>
           </el-table-column>
-          <el-table-column label="去除背景音" min-width="110">
+          <el-table-column label="去除背景音">
             <template #default="scope">{{ scope.row.backgroundRemoval }}</template>
           </el-table-column>
-          <el-table-column label="字幕压制" min-width="90">
+          <el-table-column label="字幕压制" min-width="64">
             <template #default="scope">{{ scope.row.burnSubtitle }}</template>
           </el-table-column>
-          <el-table-column label="字幕擦除" min-width="90">
+          <el-table-column label="字幕擦除" min-width="64">
             <template #default="scope">{{ scope.row.subtitleErasure }}</template>
           </el-table-column>
-          <el-table-column prop="remaining" label="有效期剩余" min-width="100">
+          <el-table-column prop="remaining" label="有效期剩余">
+            <template #header>
+              <span class="th-tip-wrap">
+                有效期剩余
+                <el-tooltip :content="expireTip" placement="bottom" effect="dark" :append-to-body="true">
+                  <i class="tip-icon" tabindex="0" aria-label="有效期说明">i</i>
+                </el-tooltip>
+              </span>
+            </template>
             <template #default="scope">
               <span :title="scope.row.expireTime">{{ scope.row.remaining }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" min-width="150" />
-          <el-table-column label="备注" min-width="120">
+          <el-table-column prop="createTime" label="创建时间" min-width="124"/>
+          <el-table-column label="备注">
             <template #default="scope">{{ scope.row.remark || '-' }}</template>
           </el-table-column>
-          <el-table-column label="操作" min-width="140" fixed="right">
+          <el-table-column label="操作">
             <template #default="scope">
               <div class="row-actions">
                 <a class="action-enter" href="#" @click.prevent="enterProject(scope.row)">进入</a>
@@ -169,7 +177,7 @@ export default {
       try {
         const response = await fetchProjectList({
           name: this.searchKeyword.trim(),
-          pageOffset: this.currentPage - 1,
+          pageOffset: (this.currentPage - 1) * this.pageSize,
           pageLimit: this.pageSize
         })
         const list = response?.data?.data?.list || response?.data?.list || response?.list || []
@@ -381,6 +389,12 @@ $border: #eee;
 
 .table-wrap ::v-deep .el-table {
   font-size: 13px;
+  border: 1px solid #ebeef5;
+}
+
+.table-wrap ::v-deep .el-table::before,
+.table-wrap ::v-deep .el-table::after {
+  display: none;
 }
 
 .table-wrap ::v-deep .el-table thead th,
@@ -397,8 +411,42 @@ $border: #eee;
   border-bottom-color: #f0f0f0;
 }
 
+.table-wrap ::v-deep .el-table th .cell {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
 .table-wrap ::v-deep .el-table tr:hover td {
   background: #fafafa;
+}
+
+.th-tip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.tip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e2e2e2;
+  color: #666;
+  font-size: 12px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
 }
 
 .pagination ::v-deep .el-pagination {
