@@ -3,7 +3,14 @@
     <keep-alive include="QuickVideoTranslateTasksView">
       <router-view />
     </keep-alive>
-    <button v-if="exportFloating" type="button" class="global-export-floating-ball" aria-label="查看导出进度" @click="showExportDialog">
+    <button
+      v-if="exportFloating"
+      type="button"
+      class="global-export-floating-ball"
+      :class="{ 'is-done': exportDone && !exportRunning }"
+      aria-label="查看导出进度"
+      @click="showExportDialog"
+    >
       <span class="global-export-ball-text">{{ floatingText }}</span>
     </button>
 
@@ -58,7 +65,7 @@ export default {
     }
   },
   mounted() {
-    this.refreshExportState()
+    this.initExportState()
     window.addEventListener('qvt-export-state-change', this.refreshExportState)
     window.addEventListener('storage', this.refreshExportState)
     this.startDotTimer()
@@ -96,8 +103,36 @@ export default {
         this.exportFloating = false
       }
     },
+    initExportState() {
+      try {
+        const state = JSON.parse(localStorage.getItem(EXPORT_STATE_KEY) || '{}')
+        this.exportRunning = Boolean(state.running)
+        this.exportQueue = Array.isArray(state.queue) ? state.queue : []
+        this.projectId = state.projectId || ''
+        // 冷启动：仅当导出仍在进行中且要求悬浮时才显示浮球，
+        // 避免“导出完成”的残留浮球一进入应用就显示
+        this.exportFloating = this.exportRunning && state.floating === true
+        if (this.exportRunning) this.startDotTimer()
+        else this.stopDotTimer()
+      } catch (error) {
+        this.exportFloating = false
+      }
+    },
+    hideFloating() {
+      this.exportFloating = false
+      try {
+        const state = JSON.parse(localStorage.getItem(EXPORT_STATE_KEY) || '{}')
+        state.floating = false
+        localStorage.setItem(EXPORT_STATE_KEY, JSON.stringify(state))
+      } catch (error) {
+        // ignore
+      }
+    },
     showExportDialog() {
-      if (!this.projectId) return
+      // 导出已完成/停止：点击浮球先收起浮球，同时仍弹出导出结果
+      if (!this.exportRunning) {
+        this.hideFloating()
+      }
       // 已在任务详情页时交由该页面自行弹窗；否则直接在当前页弹出导出结果，不进入详情
       if (!this.onTasksPage) {
         this.exportDialogVisible = true
@@ -106,6 +141,9 @@ export default {
     },
     closeGlobalExportDialog() {
       this.exportDialogVisible = false
+      // 对话框被关闭（X / 点击遮罩），通知任务页把“对话框显示中”重置为 false，
+      // 避免导出完成时把浮球误删
+      window.dispatchEvent(new Event('qvt-export-dialog-closed'))
     },
     async openGlobalExportFolder() {
       this.exportDialogVisible = false
@@ -150,6 +188,23 @@ export default {
   line-height: 1.1;
   text-align: center;
   cursor: pointer;
+}
+
+// 导出完成态：绿色底色 + 呼吸提醒
+.global-export-floating-ball.is-done {
+  background: #52c41a;
+  box-shadow: 0 8px 24px rgba(82, 196, 26, .4);
+  animation: export-done-breathe 2s infinite;
+
+  &:hover {
+    background: #389e16;
+  }
+}
+
+@keyframes export-done-breathe {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
 }
 
 .global-export-ball-text {

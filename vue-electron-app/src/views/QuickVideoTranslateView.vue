@@ -59,16 +59,15 @@
             <template #default="scope">
               <div class="row-actions">
                 <a class="action-enter" href="#" @click.prevent="enterProject(scope.row)">进入</a>
-                <div class="more-menu-wrap">
-                  <button type="button" class="action-more" aria-label="更多操作"
-                          :aria-expanded="activeProjectMenu === scope.row.id"
-                          @click.stop="toggleProjectMenu(scope.row.id)">···</button>
-                  <div v-if="activeProjectMenu === scope.row.id" class="more-menu" @click.stop>
-                    <button type="button" @click="openEditProject(scope.row)">重命名</button>
-                    <button type="button" @click="openRemarkProject(scope.row)">备注</button>
-                    <button type="button" @click="confirmDeleteProject(scope.row)">删除</button>
-                  </div>
-                </div>
+                <el-dropdown trigger="click" placement="bottom-end" popper-class="project-more-dropdown"
+                             @command="handleProjectCommand($event, scope.row)">
+                  <button type="button" class="action-more" aria-label="更多操作">···</button>
+                  <el-dropdown-menu slot="dropdown">
+                    <el-dropdown-item command="rename">重命名</el-dropdown-item>
+                    <el-dropdown-item command="remark">备注</el-dropdown-item>
+                    <el-dropdown-item command="delete">删除</el-dropdown-item>
+                  </el-dropdown-menu>
+                </el-dropdown>
               </div>
             </template>
           </el-table-column>
@@ -263,6 +262,11 @@ export default {
     },
     toggleProjectMenu(projectId) {
       this.activeProjectMenu = this.activeProjectMenu === projectId ? null : projectId
+    },
+    handleProjectCommand(command, project) {
+      if (command === 'rename') this.openEditProject(project)
+      else if (command === 'remark') this.openRemarkProject(project)
+      else if (command === 'delete') this.confirmDeleteProject(project)
     },
     closeProjectMenu() {
       this.activeProjectMenu = null
@@ -645,5 +649,13 @@ $border: #eee;
   display: flex;
   justify-content: center;
   padding: 20px 0 16px;
+}
+</style>
+
+<style lang="scss">
+.project-more-dropdown .el-dropdown-menu__item:not(.is-disabled):hover,
+.project-more-dropdown .el-dropdown-menu__item:not(.is-disabled):focus {
+  background: #fff3e8;
+  color: #ff7a00;
 }
 </style>

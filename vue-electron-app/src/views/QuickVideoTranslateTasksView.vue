@@ -142,7 +142,7 @@
         <div class="export-dialog">
           <div class="export-dialog-head">
             <strong>导出进度</strong>
-            <button type="button" class="float-button" @click="floatExportDialog">悬浮</button>
+            <button v-if="exportRunning" type="button" class="float-button" @click="floatExportDialog">悬浮</button>
           </div>
           <div class="export-table">
             <div class="export-thead">
@@ -274,6 +274,7 @@ export default {
     this.loadTasks()
     window.addEventListener('storage', this.onStorageExportEvent)
     window.addEventListener('qvt-export-show', this.showExportDialog)
+    window.addEventListener('qvt-export-dialog-closed', this.onExportDialogClosed)
     this.loadPersistedExportState()
   },
   activated() {
@@ -281,11 +282,23 @@ export default {
     window.addEventListener('qvt-export-show', this.showExportDialog)
     this.setProjectInfo()
     this.loadTasks()
+    // 进入页面不自动弹出导出弹窗；导出进行中则以悬浮球呈现
+    this.exportVisible = false
+    this.exportFloating = this.exportRunning
+    this.persistExportState()
+  },
+  deactivated() {
+    // 离开页面时移除导出弹窗事件监听并关闭弹窗；导出中则以悬浮球形式继续展示
+    window.removeEventListener('qvt-export-show', this.showExportDialog)
+    this.exportVisible = false
+    this.exportFloating = this.exportRunning
+    this.persistExportState()
   },
   beforeDestroy() {
     clearTimeout(this.searchTimer)
     window.removeEventListener('storage', this.onStorageExportEvent)
     window.removeEventListener('qvt-export-show', this.showExportDialog)
+    window.removeEventListener('qvt-export-dialog-closed', this.onExportDialogClosed)
   },
   methods: {
     formatCreateTime(value) {
@@ -420,6 +433,8 @@ export default {
             ? {...item, label: '失败', type: 'fail', reason: '已停止导出'}
             : {...item, label: '跳过', type: 'skip', reason: '任务未成功，已跳过导出'}
         })
+        // 弹窗显示中导出完成时，若存在悬浮球则一并消失
+        if (this.exportVisible) this.exportFloating = false
         this.persistExportState()
       }
     },
@@ -453,6 +468,8 @@ export default {
           if (item.label !== '等待中') return item
           return {...item, label: '失败', type: 'fail', reason: '已停止导出'}
         })
+        // 弹窗显示中导出完成时，若存在悬浮球则一并消失
+        if (this.exportVisible) this.exportFloating = false
         this.persistExportState()
       }
     },
@@ -476,32 +493,43 @@ export default {
         await this.runExport(task)
       } finally {
         this.exportRunning = false
+        // 弹窗显示中导出完成时，若存在悬浮球则一并消失
+        if (this.exportVisible) this.exportFloating = false
         this.persistExportState()
       }
     },
     floatExportDialog() {
+      if (!this.exportRunning) return
       this.exportVisible = false
       this.exportFloating = true
       this.persistExportState()
     },
     showExportDialog() {
-      this.exportFloating = false
       this.exportVisible = true
+      // 导出中点击浮球保留浮球；导出完成/停止后点击浮球则收起浮球
+      if (!this.exportRunning) this.exportFloating = false
+      this.persistExportState()
+    },
+    onExportDialogClosed() {
+      // 全局导出对话框被关闭（X / 点击遮罩），任务页不再视为“对话框显示中”，
+      // 这样导出完成时不会再误删悬浮球
+      this.exportVisible = false
       this.persistExportState()
     },
     loadPersistedExportState() {
       try {
         const raw = localStorage.getItem('qvt_export_floating_state')
-        if (raw) {
-          const state = JSON.parse(raw)
-          if (state && state.visible === true) {
-            this.exportVisible = true
-            this.exportQueue = Array.isArray(state.queue) ? state.queue : []
-            this.exportRunning = Boolean(state.running)
-            this.exporting = Boolean(state.running)
-            this.exportProjectId = state.projectId || ''
-          }
-        }
+        if (!raw) return
+        const state = JSON.parse(raw)
+        if (!state) return
+        this.exportQueue = Array.isArray(state.queue) ? state.queue : []
+        this.exportRunning = Boolean(state.running)
+        this.exporting = Boolean(state.running)
+        this.exportProjectId = state.projectId || ''
+        // 进入页面不自动弹出导出弹窗：导出中时以悬浮球呈现，用户主动点击再展开
+        this.exportVisible = false
+        this.exportFloating = Boolean(state.running)
+        this.persistExportState()
       } catch (error) {
         console.error('恢复导出悬浮状态失败', error)
       }
