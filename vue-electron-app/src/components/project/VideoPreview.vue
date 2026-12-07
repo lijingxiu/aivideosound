@@ -12,13 +12,11 @@
       />
       <div v-else class="video-preview__empty">暂无预览</div>
 
-      <div v-if="showSelectBox && videoRect" class="video-preview__overlay" :style="overlayStyle">
-        <SubtitleSelectBox
-          :value="localRegion"
-          :label="selectLabel"
-          @input="localRegion = $event"
-        />
-      </div>
+      <template v-if="showSelectBox && videoRect">
+        <div v-for="(item, index) in displayedRegions" :key="index" class="video-preview__overlay" :style="[overlayStyle, { zIndex: index === selectedRegionIndex ? 2 : 1 }]">
+          <SubtitleSelectBox :value="item" :label="`${selectLabel} ${index + 1}`" :removable="regions !== null" @activate="$emit('update:selected-region-index', index)" @remove="$emit('remove-region', index)" @input="updateRegion(index, $event)" />
+        </div>
+      </template>
       <div v-if="subtitlePreview && videoRect" class="video-preview__subtitle-layer" :style="subtitleLayerStyle">
         <span class="video-preview__subtitle" :style="subtitleTextStyle">{{ subtitlePreview.text }}</span>
       </div>
@@ -53,9 +51,11 @@ export default {
       type: Object,
       default: () => ({ x: 0.1, y: 0.65, w: 0.8, h: 0.2 })
     },
-    subtitlePreview: { type: Object, default: null }
+    subtitlePreview: { type: Object, default: null },
+    regions: { type: Array, default: null },
+    selectedRegionIndex: { type: Number, default: -1 }
   },
-  emits: ['update:region', 'video-rect'],
+  emits: ['update:region', 'update:regions', 'video-rect', 'update:selected-region-index', 'remove-region'],
   data() {
     return {
       playing: false,
@@ -72,12 +72,15 @@ export default {
     overlayStyle() {
       if (!this.videoRect) return {}
       const { left, top, width, height } = this.videoRect
-      return {
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-        height: `${height}px`
-      }
+      return { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` }
+    },
+    displayedRegions() {
+      return this.regions || [this.localRegion]
+    },
+    regionOverlayStyle(region) {
+      if (!this.videoRect) return {}
+      const { left, top, width, height } = this.videoRect
+      return { left: `${left + region.x * width}px`, top: `${top + region.y * height}px`, width: `${region.w * width}px`, height: `${region.h * height}px` }
     },
     progressPercent() {
       if (!this.duration) return 0
@@ -137,6 +140,15 @@ export default {
   },
   methods: {
     formatDuration,
+    updateRegion(index, value) {
+      if (this.regions) {
+        const regions = this.regions.map(region => ({ ...region }))
+        regions[index] = value
+        this.$emit('update:regions', regions)
+      } else {
+        this.$emit('update:region', value)
+      }
+    },
     onLoaded() {
       this.duration = this.$refs.videoRef?.duration || this.video?.duration || 0
       this.updateVideoRect()
@@ -213,6 +225,8 @@ export default {
   &__overlay {
     position: absolute;
     overflow: hidden;
+    // 透明的视频尺寸容器不能拦截其他区域框的鼠标事件。
+    pointer-events: none;
   }
 
   &__subtitle-layer {
@@ -230,6 +244,14 @@ export default {
     text-align: center;
     white-space: nowrap;
     align-self: flex-end;
+  }
+
+  &__region {
+    width: 100%;
+    height: 100%;
+    border: 2px dashed #ff7a00;
+    background: rgba(255, 122, 0, 0.15);
+    box-sizing: border-box;
   }
 
   &__empty {

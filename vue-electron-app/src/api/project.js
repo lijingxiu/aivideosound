@@ -1,6 +1,6 @@
 import { request } from './request'
 
-const TEMP_PROJECT_TOKEN = '91603f56-6f75-45fa-b8a8-ebf5e463f1f9'
+const TEMP_PROJECT_TOKEN = '16fc5288-8bc2-4dbe-8b64-84f2721e2dba'
 
 export function getProjectToken() {
   return TEMP_PROJECT_TOKEN

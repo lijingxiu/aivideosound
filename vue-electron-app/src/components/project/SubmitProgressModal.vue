@@ -2,6 +2,14 @@
   <div v-if="visible" class="submit-modal">
     <div class="submit-modal__mask" />
     <div class="submit-modal__card">
+      <template v-if="items.length">
+        <div class="submit-modal__title">正在提交任务</div>
+        <div v-for="(item, index) in items" :key="item.id || index" class="submit-file-row">
+          <span class="submit-file-row__icon">{{ index < completedItems ? '✓' : index === completedItems ? '↻' : '○' }}</span>
+          <span class="submit-file-row__name">{{ item.name }}</span>
+          <span class="submit-file-row__status">{{ index < completedItems ? '已完成' : index === completedItems ? '处理中' : '等待处理' }}</span>
+        </div>
+      </template>
       <div v-for="(step, index) in steps" :key="step.key" class="submit-step">
         <div class="submit-step__indicator">
           <span v-if="step.status === 'done'" class="submit-step__icon submit-step__icon--done">✓</span>
@@ -29,7 +37,9 @@ export default {
   props: {
     visible: { type: Boolean, default: false },
     currentStep: { type: Number, default: 0 },
-    stepStatus: { type: String, default: 'active' }
+    stepStatus: { type: String, default: 'active' },
+    items: { type: Array, default: () => [] },
+    completedItems: { type: Number, default: 0 }
   },
   computed: {
     steps() {
@@ -74,6 +84,26 @@ export default {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
   }
 }
+
+.submit-modal__title {
+  margin-bottom: 14px;
+  color: #333;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.submit-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid #f2f2f2;
+  font-size: 12px;
+}
+
+.submit-file-row__icon { color: #ff7a00; }
+.submit-file-row__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.submit-file-row__status { color: #999; }
 
 .submit-step {
   display: flex;

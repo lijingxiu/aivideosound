@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu, MenuItem } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, MenuItem, net } = require('electron');
 const { join, extname } = require('path');
 const log = require('electron-log/main');
 const logsDir = join(app.getPath('userData'), 'logs');
@@ -128,24 +128,20 @@ function uploadFileToOss({ host, policy, filePath, fileName }) {
 
 ipcMain.handle('upload-oss-file', (_event, payload) => uploadFileToOss(payload));
 
-function downloadExportFile(url, target) {
-    return new Promise((resolve, reject) => {
-        const transport = String(url).startsWith('http:') ? http : https;
-        transport.get(url, response => {
-            if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
-                response.resume();
-                return resolve(downloadExportFile(response.headers.location, target));
-            }
-            if (response.statusCode < 200 || response.statusCode >= 300) {
-                response.resume();
-                return reject(new Error(`文件下载失败 (${response.statusCode})`));
-            }
-            const output = require('fs').createWriteStream(target);
-            response.pipe(output);
-            output.on('finish', () => output.close(resolve));
-            output.on('error', reject);
-        }).on('error', reject);
-    });
+async function downloadExportFile(url, target) {
+    if (!url) throw new Error('字幕下载地址为空');
+    let response;
+    try {
+        response = await net.fetch(String(url), { redirect: 'follow' });
+    } catch (error) {
+        console.error('[字幕导出] 下载请求失败:', error);
+        throw new Error(`字幕下载请求失败：${error.message || '网络错误'}`);
+    }
+    if (!response.ok) {
+        throw new Error(`字幕下载失败（${response.status}）`);
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    writeFileSync(target, bytes);
 }
 
 function resolveFontsDir(fontsDir) {
@@ -442,6 +438,86 @@ ipcMain.handle('write-temp-file', (_event, { fileName, bytes }) => {
     const filePath = join(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`);
     writeFileSync(filePath, Buffer.from(bytes));
     return filePath;
+});
+
+const subtitleFolder = () => join(app.getPath('userData'), '字幕提取与翻译');
+
+ipcMain.handle('save-erase-video', async (_event, { fileName, url }) => {
+    if (!url) throw new Error('视频下载地址为空');
+    const dir = join(app.getPath('userData'), '字幕与水印擦除');
+    mkdirSync(dir, { recursive: true });
+    const safeName = String(fileName || '未命名_擦除后.mp4')
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+    const filePath = join(dir, safeName);
+    const tempPath = `${filePath}.${require('crypto').randomUUID()}.part`;
+    const { Readable } = require('stream');
+    const { pipeline } = require('stream/promises');
+    const { createWriteStream, promises: fs } = require('fs');
+    try {
+        const response = await net.fetch(String(url), { redirect: 'follow' });
+        if (!response.ok) throw new Error(`视频下载失败（${response.status}）`);
+        if (!response.body) throw new Error('视频下载内容为空');
+        await pipeline(Readable.fromWeb(response.body), createWriteStream(tempPath));
+        await fs.rename(tempPath, filePath);
+        return { filePath, folderPath: dir };
+    } catch (error) {
+        await fs.rm(tempPath, { force: true }).catch(() => {});
+        console.error('[擦除视频导出] 下载失败:', error);
+        throw new Error(`视频导出失败：${error.message || '网络错误'}`);
+    }
+});
+
+ipcMain.handle('save-audio-remove-video', async (_event, { fileName, url }) => {
+    if (!url) throw new Error('视频下载地址为空');
+    const dir = join(app.getPath('userData'), '视频去背景音');
+    mkdirSync(dir, { recursive: true });
+    const safeName = String(fileName || '未命名_去背景音.mp4')
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+    const filePath = join(dir, safeName);
+    const tempPath = `${filePath}.${require('crypto').randomUUID()}.part`;
+    const { Readable } = require('stream');
+    const { pipeline } = require('stream/promises');
+    const { createWriteStream, promises: fs } = require('fs');
+    try {
+        const response = await net.fetch(String(url), { redirect: 'follow' });
+        if (!response.ok) throw new Error(`视频下载失败（${response.status}）`);
+        if (!response.body) throw new Error('视频下载内容为空');
+        await pipeline(Readable.fromWeb(response.body), createWriteStream(tempPath));
+        await fs.rename(tempPath, filePath);
+        return { filePath, folderPath: dir };
+    } catch (error) {
+        await fs.rm(tempPath, { force: true }).catch(() => {});
+        console.error('[去背景音视频导出] 下载失败:', error);
+        throw new Error(`视频导出失败：${error.message || '网络错误'}`);
+    }
+});
+
+ipcMain.handle('save-subtitle-file', async (_event, { fileName, url, bytes }) => {
+    const dir = subtitleFolder();
+    mkdirSync(dir, { recursive: true });
+    const safeName = String(fileName || 'subtitle.srt')
+        .split('')
+        .map(char => '<>:"/\\\\|?*'.includes(char) || char.charCodeAt(0) < 32 ? '_' : char)
+        .join('');
+    const filePath = join(dir, safeName);
+    if (url) {
+        await downloadExportFile(url, filePath);
+    } else {
+        writeFileSync(filePath, Buffer.from(bytes || []));
+    }
+    return { filePath, folderPath: dir };
+});
+
+ipcMain.handle('open-subtitle-folder', () => {
+    const dir = subtitleFolder();
+    mkdirSync(dir, { recursive: true });
+    return shell.openPath(dir);
+});
+
+ipcMain.handle('open-subtitle-files', (_event, filePaths) => {
+    const paths = Array.isArray(filePaths) ? filePaths.filter(filePath => filePath && existsSync(filePath)) : [];
+    paths.forEach(filePath => shell.showItemInFolder(filePath));
+    return paths;
 });
 
 ipcMain.handle('read-temp-file', (_event, filePath) => {

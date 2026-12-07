@@ -1,6 +1,7 @@
 <template>
   <div ref="containerRef" class="select-box" :style="boxStyle" @mousedown.stop.prevent="startDrag">
     <div class="select-box__label">{{ label }}</div>
+    <button v-if="removable" type="button" class="select-box__remove" aria-label="删除框选区" @mousedown.stop.prevent @click.stop="$emit('remove')">×</button>
     <div
       v-for="handle in handles"
       :key="handle"
@@ -20,9 +21,10 @@ export default {
       default: () => ({ x: 0.1, y: 0.65, w: 0.8, h: 0.2 })
     },
     label: { type: String, default: '请框选字幕区域（对所有视频有效）' },
-    containerRef: { type: Object, default: null }
+    containerRef: { type: Object, default: null },
+    removable: { type: Boolean, default: false }
   },
-  emits: ['input'],
+  emits: ['input', 'activate', 'remove'],
   data() {
     return {
       dragging: false,
@@ -48,7 +50,7 @@ export default {
     window.addEventListener('mousemove', this.onMouseMove)
     window.addEventListener('mouseup', this.onMouseUp)
   },
-  beforeUnmount() {
+  beforeDestroy() {
     window.removeEventListener('mousemove', this.onMouseMove)
     window.removeEventListener('mouseup', this.onMouseUp)
   },
@@ -57,12 +59,14 @@ export default {
       return this.$el.parentElement?.getBoundingClientRect()
     },
     startDrag(e) {
+      this.$emit('activate')
       this.dragging = true
       this.startX = e.clientX
       this.startY = e.clientY
       this.startBox = { ...this.value }
     },
     startResize(handle, e) {
+      this.$emit('activate')
       this.resizing = handle
       this.startX = e.clientX
       this.startY = e.clientY
@@ -114,6 +118,28 @@ export default {
   box-sizing: border-box;
   user-select: none;
   touch-action: none;
+  pointer-events: auto;
+
+  &__remove {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgba(255, 255, 255, .6);
+    border-radius: 50%;
+    background: #ed6200;
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover { background: #d95700; }
+    &:focus-visible { outline: 2px solid #fff; }
+  }
 
   &__label {
     position: absolute;

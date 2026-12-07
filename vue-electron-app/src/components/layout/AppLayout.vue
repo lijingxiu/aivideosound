@@ -8,7 +8,7 @@
       <nav class="sidebar__nav">
         <div class="nav-group">
           <button class="nav-group__title" @click="toggleGroup('scenarios')">
-            <span>应用场景</span>
+            <span>视频翻译</span>
             <AppIcon
               name="arrow-down"
               :size="12"
@@ -22,7 +22,7 @@
               :key="item.key"
               class="nav-item"
               :class="{ 'nav-item--active': activeMenu === item.key }"
-              @click="activeMenu = item.key"
+              @click="selectMenu(item)"
             >
               <AppIcon :name="item.icon" :size="16" />
               {{ item.label }}
@@ -45,7 +45,8 @@
               v-for="item in toolMenus"
               :key="item.key"
               class="nav-item"
-              @click="activeMenu = item.key"
+              :class="{ 'nav-item--active': activeMenu === item.key }"
+              @click="selectMenu(item)"
             >
               <AppIcon :name="item.icon" :size="16" />
               {{ item.label }}
@@ -66,10 +67,10 @@
       <header class="top-header">
         <div class="top-header__left">
           <h1 class="top-header__title">{{ pageTitle }}</h1>
-          <p class="top-header__subtitle">视频翻译 / 配音 / 压制 一站式解决方案</p>
+          <p class="top-header__subtitle">{{ headerSubtitle }}</p>
         </div>
         <div class="top-header__right">
-          <button class="btn-outline">使用教程</button>
+          <button v-if="showTutorial" class="btn-outline">使用教程</button>
           <div class="points-badge">
             <AppIcon name="coin" :size="16" color="#ff7a00" />
             积分 {{ userPoints }}
@@ -96,19 +97,27 @@ export default {
       activeMenu: 'quick-video-translate',
       expanded: { scenarios: true, tools: true },
       scenarioMenus: [
-        { key: 'quick-video-translate', label: '极速视频翻译', icon: 'video' }
+        { key: 'quick-video-translate', label: '一键快译', icon: 'video' },
+        { key: 'professional-refinement', label: '专业精调', icon: 'sliders' }
       ],
       toolMenus: [
-        { key: 'subtitle-erase', label: '字幕与水印擦除', icon: 'erase' },
-        { key: 'voice-separate', label: '人声分离', icon: 'voice' },
-        { key: 'video-dedup', label: '视频去重', icon: 'dedup' },
-        { key: 'lip-sync', label: '视频对口型', icon: 'lipsync' }
+        { key: 'subtitle-translate', label: '字幕提取与翻译', icon: 'captions' },
+        { key: 'subtitle-erase', label: '字幕与水印擦除', icon: 'video-erase' },
+        { key: 'video-audio-remove', label: '视频去背景音', icon: 'voice' }
       ],
       footerLinks: [
         { key: 'profile', label: '个人中心', icon: 'user' },
         { key: 'promote', label: '推广赚钱', icon: 'gift' },
         { key: 'contact', label: '联系我们', icon: 'contact' }
-      ]
+      ],
+      menuRoutes: {
+        'quick-video-translate': 'quick-video-translate',
+        'professional-refinement': 'professional-refinement',
+        'subtitle-translate': 'subtitle-translate',
+        'subtitle-erase': 'subtitle-erase',
+        'video-audio-remove': 'video-audio-remove',
+        'video-audio-remove-create': 'video-audio-remove-create'
+      }
     }
   },
   computed: {
@@ -118,9 +127,53 @@ export default {
     },
     userPoints() {
       return this.$store.state.user?.points ?? 0
+    },
+    headerSubtitle() {
+      if (['subtitle-translate', 'subtitle-translate-create'].includes(this.$route.name)) return '提取视频字幕并自动翻译，生成字幕文件'
+      if (this.$route.name === 'subtitle-erase') return '去除视频中的字幕与水印，生成无字幕视频'
+      if (['video-audio-remove', 'video-audio-remove-create'].includes(this.$route.name)) return '一键去除视频中的背景音和音效'
+      return '视频翻译 / 配音 / 压制 一站式解决方案'
+    },
+    showTutorial() {
+      return ![
+        'subtitle-translate',
+        'subtitle-erase',
+        'video-audio-remove'
+      ].includes(this.$route.name)
     }
   },
+  watch: {
+    '$route'() {
+      this.syncActiveMenu()
+    }
+  },
+  created() {
+    this.syncActiveMenu()
+  },
   methods: {
+    syncActiveMenu() {
+      const routeToMenu = {
+        'quick-video-translate': 'quick-video-translate',
+        'quick-video-translate-new': 'quick-video-translate',
+        'professional-refinement': 'professional-refinement',
+        'subtitle-translate': 'subtitle-translate',
+        'subtitle-translate-create': 'subtitle-translate',
+        'subtitle-erase': 'subtitle-erase',
+        'video-audio-remove': 'video-audio-remove',
+        'video-audio-remove-create': 'video-audio-remove'
+      }
+      const matched = routeToMenu[this.$route.name]
+      if (matched) this.activeMenu = matched
+    },
+    selectMenu(item) {
+      const routeName = this.menuRoutes[item.key]
+      if (routeName) {
+        this.activeMenu = item.key
+        if (this.$route.name !== routeName) this.$router.push({ name: routeName })
+      } else {
+        this.$message && this.$message.info('功能开发中，敬请期待')
+      }
+    },
     toggleGroup(key) {
       this.expanded[key] = !this.expanded[key]
     }

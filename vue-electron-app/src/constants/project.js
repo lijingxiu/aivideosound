@@ -33,4 +33,4 @@ export const POINTS_PER_30S = {
   subtitleErase: 100
 }
 
-export const UPLOAD_TOOLTIP = '单次最多100个文件 | 单个视频 ≤1G | ≤60分钟 | >10秒'
+export const UPLOAD_TOOLTIP = '单次任务不能超过100个视频，单个视频限制：≤1G，≥10秒，≤60分钟'

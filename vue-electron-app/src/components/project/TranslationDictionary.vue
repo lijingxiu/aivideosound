@@ -15,30 +15,32 @@
           <button class="tool-button primary" type="button" @click="addVisible=true">添加</button>
           <label class="button tool-button">Excel导入<input type="file" accept=".xlsx" @change="importFile"></label><a
             class="template-link" href="/翻译字典模板.xlsx" download>模版下载</a></div>
-        <table>
-          <thead>
-          <tr>
-            <th><input v-model="allChecked" type="checkbox"></th>
-            <th>源语言（{{ sourceName || '中文' }}）</th>
-            <th>目标语言（{{ targetName || '英文' }}）</th>
-            <th>操作</th>
-          </tr>
-          </thead>
-          <tbody>
-          <tr v-for="item in filtered" :key="item.id">
-            <td><input v-model="selected" type="checkbox" :value="item.id"></td>
-            <td>{{ item.source }}</td>
-            <td>{{ item.target }}</td>
-            <td>
-              <button class="row-action" @click="edit(item)">编辑</button>
-              <button class="row-action" @click="confirmRemove(item.id)">删除</button>
-            </td>
-          </tr>
-          <tr v-if="loading || !filtered.length">
-            <td colspan="4" class="empty">{{ loading ? '加载中…' : '暂无词条' }}</td>
-          </tr>
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th><input v-model="allChecked" type="checkbox"></th>
+              <th>源语言（{{ sourceName || '中文' }}）</th>
+              <th>目标语言（{{ targetName || '英文' }}）</th>
+              <th>操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="item in filtered" :key="item.id">
+              <td><input v-model="selected" type="checkbox" :value="item.id"></td>
+              <td>{{ item.source }}</td>
+              <td>{{ item.target }}</td>
+              <td>
+                <button class="row-action" @click="edit(item)">编辑</button>
+                <button class="row-action" @click="confirmRemove(item.id)">删除</button>
+              </td>
+            </tr>
+            <tr v-if="!loading && !filtered.length">
+              <td colspan="4" class="empty">暂无词条</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
         <footer>
           <button @click="confirmRemoveSelected">批量删除</button>
           <button class="primary" @click="apply">使用</button>
@@ -163,12 +165,13 @@ export default {
         })
         const list = response?.data?.list || response?.list || []
         this.entries = list.map(item => ({
-          id: item.id,
+          id: String(item.id),
           source: item.fromTerm || '',
           target: item.destTerm || '',
           created: item.created || ''
         }))
-        this.selected = []
+        const entryIds = new Set(this.entries.map(item => item.id))
+        this.selected = this.selected.map(id => String(id)).filter(id => entryIds.has(id))
       } catch (error) {
         this.$message?.error(error.message || '获取词典列表失败')
       } finally {
@@ -185,8 +188,9 @@ export default {
     async remove(id) {
       try {
         await deleteTranslationDictionary(String(id))
-        this.entries = this.entries.filter(item => item.id !== id)
-        this.selected = this.selected.filter(itemId => itemId !== id)
+        const normalizedId = String(id)
+        this.entries = this.entries.filter(item => item.id !== normalizedId)
+        this.selected = this.selected.filter(itemId => String(itemId) !== normalizedId)
       } catch (error) {
         this.$message?.error(error.message || '删除词条失败')
       }
@@ -203,7 +207,8 @@ export default {
       if (!this.selected.length) return this.$message?.warning('请先选择要删除的词条')
       try {
         await deleteTranslationDictionary(this.selected.join(','))
-        this.entries = this.entries.filter(item => !this.selected.includes(item.id))
+        const selectedIds = this.selected.map(id => String(id))
+        this.entries = this.entries.filter(item => !selectedIds.includes(String(item.id)))
         this.selected = []
       } catch (error) {
         this.$message?.error(error.message || '批量删除词条失败')
@@ -354,6 +359,14 @@ export default {
   box-shadow: 0 8px 28px #0002
 }
 
+.dialog {
+  display: flex;
+  flex-direction: column;
+  height: min(560px, calc(100vh - 48px));
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
 .dialog header {
   display: flex;
   justify-content: space-between;
@@ -386,6 +399,7 @@ export default {
 .tools {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 8px;
   margin-bottom: 12px
 }
@@ -432,9 +446,17 @@ export default {
   border-color: #ed6200 !important
 }
 
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-bottom: 1px solid #e5e5e5;
+}
+
 .dialog table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: 12px
 }
 
@@ -472,6 +494,7 @@ export default {
 
 .dialog footer, .add-dialog footer {
   display: flex;
+  flex-shrink: 0;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px

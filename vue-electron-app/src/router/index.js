@@ -30,9 +30,51 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/professional-refinement',
+    name: 'professional-refinement',
+    component: () => import('../views/ProfessionalRefinementView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/quick-video-translate/:id/tasks',
     name: 'quick-video-translate-tasks',
     component: () => import('../views/QuickVideoTranslateTasksView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/subtitle-translate',
+    name: 'subtitle-translate',
+    component: () => import('../views/QuickSubtitleTranslateView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/subtitle-translate/create',
+    name: 'subtitle-translate-create',
+    component: () => import('../views/QuickSubtitleTranslateCreateView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/video-audio-remove',
+    name: 'video-audio-remove',
+    component: () => import('../views/VideoAudioRemoveView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/video-audio-remove/create',
+    name: 'video-audio-remove-create',
+    component: () => import('../views/VideoAudioRemoveCreateView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/subtitle-erase',
+    name: 'subtitle-erase',
+    component: () => import('../views/SubtitleEraseView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/subtitle-erase/create',
+    name: 'subtitle-erase-create',
+    component: () => import('../views/SubtitleEraseCreateView.vue'),
     meta: { requiresAuth: true }
   },
   {

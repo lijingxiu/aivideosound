@@ -8,7 +8,15 @@
     aria-hidden="true"
   >
     <path v-if="name === 'video'" fill="currentColor" d="M128 192h512v640H128V192zm576 128l256 192-256 192V320z"/>
+    <path v-else-if="name === 'sliders'" fill="currentColor" d="M128 224h384v64H128v-64zm512 0h256v64H640v-64zm-192-96h64v256h-64V128zM128 480h128v64H128v-64zm256 0h512v64H384v-64zm-128-96h64v256h-64V384zM128 736h512v64H128v-64zm640 0h128v64H768v-64zm-128-96h64v256h-64V640z"/>
     <path v-else-if="name === 'erase'" fill="currentColor" d="M832 128H192c-35.3 0-64 28.7-64 64v640c0 35.3 28.7 64 64 64h640c35.3 0 64-28.7 64-64V192c0-35.3-28.7-64-64-64zM384 704l128-128 96 96 160-192 128 128v128H384V704z"/>
+    <g v-else-if="name === 'captions'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="128" y="192" width="768" height="640" rx="64" />
+      <path d="M448 384H320v256h128m320-256H640v256h128" />
+    </g>
+    <g v-else-if="name === 'video-erase'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M576 160l288 288-384 384H288L128 672 576 160zM352 416l288 288M480 832h416" />
+    </g>
     <path v-else-if="name === 'voice'" fill="currentColor" d="M512 128c-88.4 0-160 71.6-160 160v256c0 88.4 71.6 160 160 160s160-71.6 160-160V288c0-88.4-71.6-160-160-160zm0 640c-141.4 0-256-114.6-256-256h64c0 106 86 192 192 192s192-86 192-192h64c0 141.4-114.6 256-256 256z"/>
     <path v-else-if="name === 'dedup'" fill="currentColor" d="M256 192h512v128H256V192zm0 256h512v128H256V448zm0 256h320v128H256V704zM128 128h768v768H128V128z"/>
     <path v-else-if="name === 'lipsync'" fill="currentColor" d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm192 512c0 35.3-28.7 64-64 64H384c-35.3 0-64-28.7-64-64s28.7-64 64-64h256c35.3 0 64 28.7 64 64z"/>
