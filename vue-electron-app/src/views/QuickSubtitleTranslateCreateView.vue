@@ -99,8 +99,8 @@ import VideoListPanel from '@/components/project/VideoListPanel.vue'
 import VideoPreview from '@/components/project/VideoPreview.vue'
 import SubmitProgressModal from '@/components/project/SubmitProgressModal.vue'
 import TranslationDictionary from '@/components/project/TranslationDictionary.vue'
-import { MAX_VIDEO_COUNT, SUPPORTED_CODECS, SUPPORTED_VIDEO_EXT, MAX_VIDEO_SIZE, MIN_VIDEO_DURATION, MAX_VIDEO_DURATION } from '@/constants/project'
-import { naturalSort, getFileExt, getBaseName } from '@/utils/videoValidator'
+import { MAX_VIDEO_COUNT } from '@/constants/project'
+import { naturalSort, getFileExt, getBaseName, validateVideoFile } from '@/utils/videoValidator'
 import { fetchSubtitleRecognizeInfo, submitSubtitleRecognize } from '@/api/tool'
 import { getOriginalUploadPolicy } from '@/api/project'
 
@@ -301,16 +301,6 @@ export default {
         console.error('缓存视频失败', error)
       }
     },
-    validateVideo(file, duration, codec) {
-      const errors = []
-      if (!SUPPORTED_VIDEO_EXT.includes(getFileExt(file.name))) errors.push('格式不支持')
-      if (Number(file.size) > MAX_VIDEO_SIZE) errors.push('已超过1G')
-      if (!Number.isFinite(duration) || duration <= 0) errors.push('无法读取视频时长')
-      else if (duration < MIN_VIDEO_DURATION) errors.push('时长不能少于10秒')
-      else if (duration > MAX_VIDEO_DURATION) errors.push('时长不能超过1小时')
-      if (codec && !SUPPORTED_CODECS.includes(codec)) errors.push('编码格式不支持')
-      return errors
-    },
     async addVideos(files) {
       if (this.videos.length + files.length > MAX_VIDEO_COUNT) {
         return this.$alert('单次任务不能超过100个视频', '提示', { type: 'warning' })
@@ -321,7 +311,7 @@ export default {
         const codec = await this.readVideoCodec(file)
         const objectUrl = URL.createObjectURL(file)
         const duration = await this.readVideoDuration(objectUrl)
-        const errors = this.validateVideo(file, duration, codec)
+        const errors = validateVideoFile({ ...file, name: file.name || file.path || '', size: Number(file.size) || 0, duration, codec })
         if (errors.length) {
           URL.revokeObjectURL(objectUrl)
           invalid.push(`${file.name}${errors.join('，')}，请检查修改`)

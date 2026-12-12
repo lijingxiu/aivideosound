@@ -28,7 +28,7 @@
       <div class="export-dialog-actions">
         <el-button v-if="running" type="danger" plain @click="$emit('stop')">停止导出</el-button>
         <el-button v-else type="danger" plain @click="$emit('close')">关闭</el-button>
-        <el-button :disabled="running || !folderPath" @click="openExportFolder">查看导出文件</el-button>
+        <el-button :disabled="running || !folderPath || openFolderDisabled" @click="openExportFolder">查看导出文件</el-button>
       </div>
     </div>
   </el-dialog>
@@ -43,10 +43,12 @@ export default {
     visible: { type: Boolean, default: false },
     items: { type: Array, default: () => [] },
     running: { type: Boolean, default: false },
-    folderPath: { type: String, default: '' }
+    folderPath: { type: String, default: '' },
+    openFolderDisabled: { type: Boolean, default: false }
   },
   methods: {
     openExportFolder() {
+      if (this.running || !this.folderPath || this.openFolderDisabled) return
       this.$emit('open-folder')
       this.$emit('close')
     },
@@ -108,8 +110,8 @@ export default {
   color: #df5b58;
 }
 
-.export-dialog-actions .el-button:not(.el-button--danger):hover,
-.export-dialog-actions .el-button:not(.el-button--danger):focus {
+.export-dialog-actions .el-button:not(.el-button--danger):not(.is-disabled):hover,
+.export-dialog-actions .el-button:not(.el-button--danger):not(.is-disabled):focus {
   border-color: #f07822;
   background: transparent;
   color: #f07822;

@@ -341,7 +341,7 @@ export default {
     },
     targetLanguageId() {
       const language = this.targetLanguages.find(item => item.code === this.targetLanguage)
-      return language?.langId || language?.languageId || language?.id || ''
+      return language?.langId ?? language?.languageId ?? language?.id ?? language?.code ?? this.targetLanguage
     },
     targetLanguageName() {
       return this.targetLanguages.find(item => item.code === this.targetLanguage)?.name || ''
@@ -821,6 +821,11 @@ export default {
           originalListStr: JSON.stringify(originalList)
         })
         this.status = 'done';
+        this.$message({
+          message: '恭喜，提交成功，您可查看项目进度或继续提交其他项目',
+          type: 'success',
+          duration: 3000
+        })
         setTimeout(() => this.$router.push({name: 'home'}), 700)
       } catch (e) {
         this.submitting = false;

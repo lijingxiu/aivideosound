@@ -128,6 +128,7 @@
         :items="exportItems"
         :running="exportRunning"
         :folder-path="exportFolderPath"
+        :open-folder-disabled="exportItems.some(item => item.status === 'waiting' || item.status === 'exporting')"
         @stop="stopExport"
         @close="exportDialogVisible = false"
         @open-folder="openExportFolder"

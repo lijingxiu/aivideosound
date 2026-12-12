@@ -128,7 +128,6 @@ export default {
       projectEditValue: '',
       editingProject: null,
       updatingProject: false,
-      autoRefreshTimer: null,
       expireTip: '每个项目创建后7天内有效，过期会自动删除项目的所有内容，请在过期前及时导出译制视频'
     }
   },
@@ -158,18 +157,12 @@ export default {
   },
   beforeDestroy() {
     clearTimeout(this.searchTimer)
-    this.stopAutoRefresh()
   },
   created() {
     this.loadProjects()
-    this.startAutoRefresh()
   },
   activated() {
     this.loadProjects()
-    this.startAutoRefresh()
-  },
-  deactivated() {
-    this.stopAutoRefresh()
   },
   watch: {
     currentPage() {
@@ -177,18 +170,6 @@ export default {
     }
   },
   methods: {
-    startAutoRefresh() {
-      this.stopAutoRefresh()
-      this.autoRefreshTimer = setInterval(() => {
-        if (!this.loading) this.loadProjects()
-      }, 60000)
-    },
-    stopAutoRefresh() {
-      if (this.autoRefreshTimer) {
-        clearInterval(this.autoRefreshTimer)
-        this.autoRefreshTimer = null
-      }
-    },
     async loadProjects() {
       this.loading = true
       try {

@@ -48,8 +48,8 @@ import VideoUploadArea from '@/components/project/VideoUploadArea.vue'
 import VideoListPanel from '@/components/project/VideoListPanel.vue'
 import VideoPreview from '@/components/project/VideoPreview.vue'
 import SubmitProgressModal from '@/components/project/SubmitProgressModal.vue'
-import { MAX_VIDEO_COUNT, SUPPORTED_CODECS, SUPPORTED_VIDEO_EXT, MAX_VIDEO_SIZE, MIN_VIDEO_DURATION, MAX_VIDEO_DURATION } from '@/constants/project'
-import { naturalSort, getFileExt, getBaseName } from '@/utils/videoValidator'
+import { MAX_VIDEO_COUNT } from '@/constants/project'
+import { naturalSort, getFileExt, getBaseName, validateVideoFile } from '@/utils/videoValidator'
 import { fetchAudioRemoveInfo, submitAudioRemove } from '@/api/tool'
 import { fetchProjectInfo, getOriginalUploadPolicy } from '@/api/project'
 
@@ -80,20 +80,11 @@ export default {
     readVideoDuration(url) { return new Promise(resolve => { const video = document.createElement('video'); video.preload = 'metadata'; video.src = url; video.onloadedmetadata = () => { resolve(Number.isFinite(video.duration) ? video.duration : 0); video.src = '' }; video.onerror = () => resolve(0) }) },
     createThumbnail(url) { return new Promise(resolve => { const video = document.createElement('video'); video.preload = 'metadata'; video.muted = true; video.src = url; video.onloadedmetadata = () => { video.currentTime = Math.min(1, video.duration || 0) }; video.onseeked = () => { const canvas = document.createElement('canvas'); canvas.width = video.videoWidth || 320; canvas.height = video.videoHeight || 180; canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); resolve(canvas.toDataURL('image/jpeg', 0.75)); video.src = '' }; video.onerror = () => resolve('') }) },
     async readVideoCodec(file) { const api = window.electronAPI; let path = file.path || ''; try { path = api?.getFilePath?.(file) || path } catch (error) { console.warn('获取视频路径失败', error) } if (!api?.getVideoCodec || !path) return ''; try { return String(await api.getVideoCodec(path) || '').trim().toLowerCase() } catch (error) { return '' } },
-    validateVideo(file, duration, codec) {
-      const errors = []
-      if (!SUPPORTED_VIDEO_EXT.includes(getFileExt(file.name))) errors.push('格式不支持')
-      if (Number(file.size) > MAX_VIDEO_SIZE) errors.push('已超过1G')
-      if (duration < MIN_VIDEO_DURATION) errors.push('时长不能短于10秒')
-      if (duration > MAX_VIDEO_DURATION) errors.push('已超过60分钟')
-      if (codec && !SUPPORTED_CODECS.includes(codec)) errors.push('编码格式不支持')
-      return errors
-    },
     async addVideos(files) {
       if (this.videos.length + files.length > MAX_VIDEO_COUNT) return this.$alert('单次任务不能超过100个视频', '提示', { type: 'warning' })
       const next = []; const invalid = []
       for (const [index, file] of files.entries()) {
-        const objectUrl = URL.createObjectURL(file); const duration = await this.readVideoDuration(objectUrl); const codec = await this.readVideoCodec(file); const errors = this.validateVideo(file, duration, codec)
+        const objectUrl = URL.createObjectURL(file); const duration = await this.readVideoDuration(objectUrl); const codec = await this.readVideoCodec(file); const errors = validateVideoFile({ ...file, name: file.name || file.path || '', size: Number(file.size) || 0, duration, codec })
         if (errors.length) { URL.revokeObjectURL(objectUrl); invalid.push(`${file.name}：${errors.join('，')}`); continue }
         next.push({ id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`, name: file.name, size: file.size, duration, codec, objectUrl, thumbnail: '', file })
       }
@@ -152,7 +143,7 @@ $primary: #ed6200;
 .workspace { display: grid; grid-template-columns: 170px minmax(360px, 1fr) 340px; gap: 24px; flex: 1; min-height: 0; overflow: hidden; } .workspace--empty { grid-template-columns: minmax(0, 1.35fr) minmax(280px, .9fr); }
 .video-side { min-width: 0; overflow: auto; } .upload-button { margin-bottom: 6px; width: 100px; } .upload-button:hover { border-color: $primary; color: $primary; } .side-tip { margin: 0 0 12px; color: #555; font-size: 12px; }
 .settings { padding-top: 34px; min-width: 0; position: relative; } .setting-block { margin-bottom: 24px; } .setting-label { margin-bottom: 16px; font-size: 14px; } .setting-block ::v-deep .el-radio { margin-right: 22px; } .setting-block ::v-deep .el-radio__input.is-checked .el-radio__inner { border-color: $primary; background: $primary; } .setting-block ::v-deep .el-radio__input.is-checked + .el-radio__label { color: #333; }
-.point-summary { position: absolute; right: 0; bottom: 32px; width: 100%; text-align: center; } .estimate { display: block; width: 100%; padding: 10px 0; border: 0; background: transparent; color: #333; cursor: pointer; } .estimate b { color: $primary; font-weight: 600; } .estimate-arrow { margin-left: 10px; color: $primary; font-size: 20px; } .submit { width: 220px; height: 38px; border: 0; border-radius: 4px; background: $primary; color: #fff; font-size: 14px; cursor: pointer; } .submit:disabled { background: #f2b58d; cursor: not-allowed; }
+.point-summary { position: absolute; right: 0; top: 50%; width: 100%; text-align: center; transform: translateY(-50%); } .estimate { display: block; width: 100%; padding: 10px 0; border: 0; background: transparent; color: #333; cursor: pointer; } .estimate b { color: $primary; font-weight: 600; } .estimate-arrow { margin-left: 10px; color: $primary; font-size: 20px; } .submit { width: 100%; height: 42px; margin-top: 14px; border: 0; border-radius: 4px; background: $primary; color: #fff; cursor: pointer; } .submit:disabled { opacity: .5; cursor: not-allowed; }
 .custom-modal-mask { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); }
 .custom-modal { width: 620px; max-width: calc(100vw - 40px); max-height: calc(100vh - 60px); display: flex; flex-direction: column; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
 .custom-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; color: #333; font-size: 16px; font-weight: 500; }

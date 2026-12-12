@@ -82,8 +82,8 @@ import VideoUploadArea from '@/components/project/VideoUploadArea.vue'
 import VideoListPanel from '@/components/project/VideoListPanel.vue'
 import VideoPreview from '@/components/project/VideoPreview.vue'
 import SubmitProgressModal from '@/components/project/SubmitProgressModal.vue'
-import { MAX_VIDEO_COUNT, MAX_VIDEO_SIZE, MIN_VIDEO_DURATION, MAX_VIDEO_DURATION, SUPPORTED_VIDEO_EXT } from '@/constants/project'
-import { getFileExt, getBaseName, naturalSort } from '@/utils/videoValidator'
+import { MAX_VIDEO_COUNT } from '@/constants/project'
+import { getFileExt, getBaseName, naturalSort, validateVideoFile } from '@/utils/videoValidator'
 import { fetchSubtitleEraseInfo, submitSubtitleErase } from '@/api/tool'
 import { getOriginalUploadPolicy } from '@/api/project'
 
@@ -114,15 +114,33 @@ export default {
     openPicker() { this.$refs.picker.value = ''; this.$refs.picker.click() },
     onFiles(event) { this.addVideos(Array.from(event.target.files || [])); event.target.value = '' },
     readDuration(url) { return new Promise(resolve => { const video = document.createElement('video'); video.preload = 'metadata'; video.src = url; video.onloadedmetadata = () => { resolve(Number.isFinite(video.duration) ? video.duration : 0); video.src = '' }; video.onerror = () => resolve(0) }) },
+    async readVideoCodec(file) {
+      const api = window.electronAPI
+      let filePath = file.path || ''
+      try {
+        filePath = api?.getFilePath?.(file) || filePath
+      } catch (error) {
+        console.warn('获取视频路径失败', error)
+      }
+      if (!api?.getVideoCodec || !filePath) return ''
+      try {
+        return String(await api.getVideoCodec(filePath) || '').trim().toLowerCase()
+      } catch (error) {
+        console.warn('读取视频编码失败', error)
+        return ''
+      }
+    },
     createThumbnail(url) { return new Promise(resolve => { const video = document.createElement('video'); video.muted = true; video.preload = 'metadata'; video.src = url; video.onloadedmetadata = () => { video.currentTime = 0.1 }; video.onseeked = () => { const canvas = document.createElement('canvas'); canvas.width = video.videoWidth || 320; canvas.height = video.videoHeight || 180; canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); resolve(canvas.toDataURL('image/jpeg', 0.8)); video.src = '' }; video.onerror = () => resolve('') }) },
     async addVideos(files) {
       if (this.videos.length + files.length > MAX_VIDEO_COUNT) return this.$alert('单次任务不能超过100个视频', '提示', { type: 'warning' })
       const added = []; const invalid = []
       for (const file of files) {
-        const ext = getFileExt(file.name); const objectUrl = URL.createObjectURL(file); const duration = await this.readDuration(objectUrl); const errors = []
-        if (!SUPPORTED_VIDEO_EXT.includes(ext)) errors.push('格式不支持'); if (file.size > MAX_VIDEO_SIZE) errors.push('已超过1G'); if (duration < MIN_VIDEO_DURATION) errors.push('不足10秒'); if (duration > MAX_VIDEO_DURATION) errors.push('已超过60分钟')
+        const objectUrl = URL.createObjectURL(file)
+        const duration = await this.readDuration(objectUrl)
+        const codec = await this.readVideoCodec(file)
+        const errors = validateVideoFile({ ...file, name: file.name || file.path || '', size: Number(file.size) || 0, duration, codec })
         if (errors.length) { URL.revokeObjectURL(objectUrl); invalid.push(`${file.name} ${errors.join('、')}，请检查修改`); continue }
-        added.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, file, size: file.size, duration, objectUrl, thumbnail: '' })
+        added.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, file, size: file.size, duration, codec, objectUrl, thumbnail: '' })
       }
       if (invalid.length) this.$alert(invalid.join('\n'), '上传校验失败', { type: 'warning' })
       this.videos = [...this.videos, ...added].sort(naturalSort); if (!this.activeId) this.activeId = this.videos[0]?.id || ''; await Promise.all(added.map(async video => { video.thumbnail = await this.createThumbnail(video.objectUrl) }))
@@ -202,16 +220,9 @@ export default {
     async submit() {
       if (!this.videos.length) return this.$message.warning('请上传视频')
       if (this.proMode && !this.eraseType) return this.$message.warning('请选择擦除方式')
-      const invalidVideo = this.videos.find(video => {
-        const ext = getFileExt(video.name)
-        return !SUPPORTED_VIDEO_EXT.includes(ext) || video.size > MAX_VIDEO_SIZE || video.duration < MIN_VIDEO_DURATION || video.duration > MAX_VIDEO_DURATION
-      })
+      const invalidVideo = this.videos.find(video => validateVideoFile(video).length)
       if (invalidVideo) {
-        const errors = []
-        if (!SUPPORTED_VIDEO_EXT.includes(getFileExt(invalidVideo.name))) errors.push('格式不支持')
-        if (invalidVideo.size > MAX_VIDEO_SIZE) errors.push('已超过1G')
-        if (invalidVideo.duration < MIN_VIDEO_DURATION) errors.push('不足10秒')
-        if (invalidVideo.duration > MAX_VIDEO_DURATION) errors.push('已超过60分钟')
+        const errors = validateVideoFile(invalidVideo)
         return this.$alert(`${invalidVideo.name} ${errors.join('、')}，请检查修改`, '视频校验失败', { type: 'warning' })
       }
       this.times.forEach(item => { this.normalizeTime(item, 'start'); this.normalizeTime(item, 'end') })
