@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="orange" x1=".15" y1=".05" x2=".8" y2=".95">
+      <stop offset="0" stop-color="#ffb600"/>
+      <stop offset=".48" stop-color="#ff6700"/>
+      <stop offset="1" stop-color="#ff3014"/>
+    </linearGradient>
+    <linearGradient id="tile" x1=".12" y1=".08" x2=".88" y2=".94">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#f0f2fa"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dy="10"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".2"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="tileClip"><rect x="98" y="98" width="828" height="828" rx="190"/></clipPath>
+  </defs>
+  <g clip-path="url(#tileClip)">
+    <rect x="98" y="98" width="828" height="828" rx="190" fill="url(#tile)"/>
+    <path d="M806 95C721 280 749 383 906 484V96Z" fill="#fff" opacity=".55"/>
+    <path d="M750 925C849 848 898 793 936 716V925Z" fill="#fff" opacity=".32"/>
+    <g fill="none" stroke="url(#orange)" stroke-linecap="round" filter="url(#shadow)">
+      <path d="M627 174C724 194 800 246 849 316" stroke-width="48"/>
+      <path d="M622 230C690 249 748 287 786 339" stroke-width="40"/>
+      <path d="M273 375C325 311 403 277 483 277C563 277 634 310 682 370" stroke-width="82"/>
+      <path d="M229 570C247 707 357 812 490 812C628 812 739 709 759 568" stroke-width="82"/>
+    </g>
+    <g filter="url(#shadow)">
+      <path d="M490 379C588 379 650 440 650 534C650 590 629 630 592 656C615 673 642 687 672 699L667 729C621 716 578 696 544 672C528 681 510 685 490 685C393 685 334 628 334 534C334 440 393 379 490 379ZM490 449C448 449 427 478 427 534C427 588 449 618 490 618C531 618 552 588 552 534C552 478 531 449 490 449Z" fill="url(#orange)" fill-rule="evenodd"/>
+      <circle cx="239" cy="474" r="44" fill="#65eb08"/>
+    </g>
+  </g>
+</svg>

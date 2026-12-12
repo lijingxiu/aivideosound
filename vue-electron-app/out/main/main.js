@@ -1,5 +1,8 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, Menu, MenuItem, net } = require('electron');
 const { join, extname } = require('path');
+const appName = '千音传译';
+app.setName(appName);
+const appIconPath = join(__dirname, '../../build/icon.png');
 const log = require('electron-log/main');
 const logsDir = join(app.getPath('userData'), 'logs');
 const logPath = join(logsDir, 'main.log');
@@ -306,6 +309,8 @@ function createWindow() {
     const mainWindow = new BrowserWindow({
         width: 1600,
         height: 1200,
+        title: appName,
+        icon: appIconPath,
         webPreferences: {
             preload: join(__dirname, '../preload/index.js'),
             nodeIntegration: true,
@@ -331,8 +336,14 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+    if (process.platform === 'darwin' && app.dock) {
+        app.dock.setIcon(appIconPath);
+    }
     createWindow();
     const menu = Menu.getApplicationMenu() || new Menu();
+    if (process.platform === 'darwin' && menu.items[0]) {
+        menu.items[0].label = appName;
+    }
     menu.append(new MenuItem({
         label: '诊断',
         submenu: [

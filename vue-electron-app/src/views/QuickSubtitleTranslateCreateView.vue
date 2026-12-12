@@ -2,7 +2,7 @@
   <div class="subtitle-create subtitle-create--fullscreen">
     <header class="page-head">
         <button class="back" aria-label="返回" title="返回" @click="handleBack">‹</button>
-        <h2>字幕提取与翻译</h2>
+        <h2>字幕提取与翻译-新增</h2>
       </header>
 
       <input ref="videoPicker" type="file" multiple accept="video/*,.mp4,.avi,.mov,.wmv,.mkv,.flv,.ts" hidden
@@ -30,7 +30,7 @@
             <el-tabs v-model="subtitleType" type="border-card" class="subtitle-tabs">
               <el-tab-pane name="asr">
                 <span slot="label">
-                  <el-tooltip :content="asrTooltip" placement="top"><span>语音识别</span></el-tooltip>
+                  <el-tooltip :content="asrTooltip" placement="top"><span>语音识别<small>（推荐）</small></span></el-tooltip>
                 </span>
               </el-tab-pane>
               <el-tab-pane name="ocr">
@@ -99,7 +99,7 @@ import VideoListPanel from '@/components/project/VideoListPanel.vue'
 import VideoPreview from '@/components/project/VideoPreview.vue'
 import SubmitProgressModal from '@/components/project/SubmitProgressModal.vue'
 import TranslationDictionary from '@/components/project/TranslationDictionary.vue'
-import { MAX_VIDEO_COUNT, SUPPORTED_CODECS, SUPPORTED_VIDEO_EXT, MAX_VIDEO_SIZE, MAX_VIDEO_DURATION } from '@/constants/project'
+import { MAX_VIDEO_COUNT, SUPPORTED_CODECS, SUPPORTED_VIDEO_EXT, MAX_VIDEO_SIZE, MIN_VIDEO_DURATION, MAX_VIDEO_DURATION } from '@/constants/project'
 import { naturalSort, getFileExt, getBaseName } from '@/utils/videoValidator'
 import { fetchSubtitleRecognizeInfo, submitSubtitleRecognize } from '@/api/tool'
 import { getOriginalUploadPolicy } from '@/api/project'
@@ -305,7 +305,9 @@ export default {
       const errors = []
       if (!SUPPORTED_VIDEO_EXT.includes(getFileExt(file.name))) errors.push('格式不支持')
       if (Number(file.size) > MAX_VIDEO_SIZE) errors.push('已超过1G')
-      if (duration > MAX_VIDEO_DURATION) errors.push('已超过60分钟')
+      if (!Number.isFinite(duration) || duration <= 0) errors.push('无法读取视频时长')
+      else if (duration < MIN_VIDEO_DURATION) errors.push('时长不能少于10秒')
+      else if (duration > MAX_VIDEO_DURATION) errors.push('时长不能超过1小时')
       if (codec && !SUPPORTED_CODECS.includes(codec)) errors.push('编码格式不支持')
       return errors
     },
@@ -654,8 +656,8 @@ export default {
 
   ::v-deep .el-tabs__item {
     height: 36px;
-    min-width: 110px;
-    padding: 0 16px;
+    min-width: 112px;
+    padding: 0 14px;
     border: 0;
     color: #888;
     line-height: 36px;
@@ -672,6 +674,10 @@ export default {
 
   ::v-deep .el-tabs__content {
     display: none;
+  }
+
+  small {
+    font-size: 12px;
   }
 }
 

@@ -98,7 +98,7 @@
     </svg>
 
     <div class="login-illustration__brand">
-      <h1>千音译制</h1>
+      <h1>千音传译</h1>
       <p>视频翻译 · 配音 · 音译 一站式解决方案</p>
     </div>
   </div>

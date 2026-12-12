@@ -27,8 +27,12 @@
             <label class="choice"><input v-model="eraseType" type="radio" value="2"> 擦除文字、水印及Logo</label>
             <small>识别并擦除视频指定区域的所有文字内容</small>
             <div class="option-buttons">
-              <button type="button" @click="addRegion" :disabled="regions.length >= 5"><i class="el-icon-plus" aria-hidden="true" /> 添加框选区 <span class="option-count">{{ regions.length }}/5</span></button>
-              <button type="button" @click="addTime" :disabled="times.length >= 5"><i class="el-icon-plus" aria-hidden="true" /> 添加时间段 <span class="option-count">{{ times.length }}/5</span></button>
+              <el-tooltip content="通过添加框选区精准控制擦除区域" placement="top">
+                <button type="button" @click="addRegion" :disabled="regions.length >= 5"><i class="el-icon-plus" aria-hidden="true" /> 添加框选区 <span class="option-count">{{ regions.length }}/5</span></button>
+              </el-tooltip>
+              <el-tooltip content="通过添加时间段精准控制擦除范围" placement="top">
+                <button type="button" @click="addTime" :disabled="times.length >= 5"><i class="el-icon-plus" aria-hidden="true" /> 添加时间段 <span class="option-count">{{ times.length }}/5</span></button>
+              </el-tooltip>
             </div>
             <div v-if="regions.length" class="region-list">
               <div v-for="(region, index) in regions" :key="index" class="region-chip" :class="{ 'is-active': selectedRegionIndex === index }">
@@ -42,9 +46,9 @@
                 <button type="button" class="remove-time" :aria-label="`删除时间段 ${index + 1}`" @click="removeTime(index)"><i class="el-icon-delete" aria-hidden="true" /></button>
               </div>
               <div class="time-fields">
-                <label class="time-field"><span>开始时间</span><div class="time-input"><input v-model.number="item.start" type="number" min="0" step="0.1" aria-label="开始时间（秒）"><span>秒</span></div></label>
+                <label class="time-field"><span>开始时间</span><div class="time-input"><input v-model.number="item.start" type="number" min="0" step="0.1" aria-label="开始时间（秒）" @blur="normalizeTime(item, 'start')"><span>秒</span></div></label>
                 <span class="time-separator">至</span>
-                <label class="time-field"><span>结束时间</span><div class="time-input"><input v-model.number="item.end" type="number" min="0" step="0.1" aria-label="结束时间（秒）"><span>秒</span></div></label>
+                <label class="time-field"><span>结束时间</span><div class="time-input"><input v-model.number="item.end" type="number" min="0" step="0.1" aria-label="结束时间（秒）" @blur="normalizeTime(item, 'end')"><span>秒</span></div></label>
               </div>
             </div>
         </div>
@@ -53,7 +57,23 @@
       </section>
     </div>
     <SubmitProgressModal :visible="submitting" :current-step="step" :step-status="status" :items="videos" :completed-items="completedUploads" />
-    <div v-if="pointsDetailVisible" class="modal-mask" @click.self="pointsDetailVisible = false"><div class="points-modal"><b>积分消耗明细</b><button @click="pointsDetailVisible = false">×</button><p>每个视频单独计费，每30秒为一个计费单元，不足30秒按30秒计算</p><div v-for="item in pointDetails" :key="item.name" class="detail-row"><span>{{ item.name }}</span><b>{{ item.points }}积分</b></div></div></div>
+    <div v-if="pointsDetailVisible" class="custom-modal-mask" @click.self="pointsDetailVisible = false">
+      <div class="custom-modal points-detail-modal">
+        <div class="custom-modal-head">
+          <span>积分消耗明细</span>
+          <button type="button" class="custom-modal-close" @click="pointsDetailVisible = false">✕</button>
+        </div>
+        <div class="points-detail-body">
+          <div class="points-detail-tip">每个视频单独计费，每30秒为1个计费单位，不足30秒按30秒计算</div>
+          <div class="points-detail-divider"></div>
+          <div v-for="item in pointDetails" :key="item.name" class="points-detail-row">
+            <span>{{ item.name }}</span><b>{{ item.points }}积分</b>
+          </div>
+          <div v-if="!pointDetails.length" class="points-detail-empty">请先上传视频</div>
+          <div class="points-detail-note">当前积分消耗仅为预估，最终以实际消耗为准</div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -120,7 +140,15 @@ export default {
       if (this.selectedRegionIndex === index) this.selectedRegionIndex = Math.min(index, this.regions.length - 1)
       else if (this.selectedRegionIndex > index) this.selectedRegionIndex -= 1
     },
-    addTime() { if (this.times.length < 5) this.times.push({ id: Date.now(), start: 0, end: this.activeVideo?.duration || 10 }) },
+    addTime() {
+      if (this.times.length < 5) {
+        this.times.push({ id: Date.now(), start: 0, end: Math.floor((this.activeVideo?.duration || 10) * 10) / 10 })
+      }
+    },
+    normalizeTime(item, key) {
+      const value = Number(item[key])
+      this.$set(item, key, Number.isFinite(value) ? Math.max(0, Number(value.toFixed(1))) : 0)
+    },
     removeTime(index) { this.times.splice(index, 1) },
     async uploadFile(file, format, filePath) { const api = window.electronAPI; if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端'); const response = await getOriginalUploadPolicy(format); const policy = response?.data || response; const path = filePath || api.getFilePath?.(file); if (!path) throw new Error(`无法读取待上传文件：${file.name}`); await api.uploadOssFile({ host: policy.host, policy, filePath: path, fileName: file.name }); return policy.fileKey },
     async firstFrame(video) {
@@ -186,6 +214,7 @@ export default {
         if (invalidVideo.duration > MAX_VIDEO_DURATION) errors.push('已超过60分钟')
         return this.$alert(`${invalidVideo.name} ${errors.join('、')}，请检查修改`, '视频校验失败', { type: 'warning' })
       }
+      this.times.forEach(item => { this.normalizeTime(item, 'start'); this.normalizeTime(item, 'end') })
       if (this.times.some(item => item.start < 0 || item.end <= item.start || this.videos.some(video => item.end > video.duration))) return this.$message.warning('时间段设置不合法，请检查')
       this.submitting = true; this.step = 0; this.status = 'active'; this.completedUploads = 0
       try {
@@ -236,6 +265,7 @@ $primary: #ed6200;
 .setting-note { font-size: 12px; color: #888; margin: 14px 0; }
 .choice { display: flex; align-items: center; gap: 6px; padding: 12px 10px 4px; background: #f4f5f7; font-size: 13px; line-height: 20px; cursor: pointer; } .choice input { flex-shrink: 0; width: 14px; height: 14px; margin: 0; accent-color: $primary; } .settings small { display: block; padding: 3px 10px 10px; background: #f4f5f7; color: #999; font-size: 11px; }
 .option-buttons { display: flex; gap: 8px; margin-top: 18px; }
+.option-buttons > .el-tooltip { display: flex; flex: 1; min-width: 0; }
 .option-buttons button {
   display: flex;
   align-items: center;
@@ -278,6 +308,17 @@ $primary: #ed6200;
 .time-separator { padding-bottom: 9px; color: #a8abb2; }
 .option-buttons button:focus-visible, .region-select:focus-visible, .region-remove:focus-visible, .remove-time:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
 .estimate { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 120px; border: 0; background: transparent; cursor: pointer; text-align: center; line-height: 1; } .estimate b { display: inline-flex; align-items: center; color: $primary; margin-left: 16px; line-height: 1; } .estimate span {padding-bottom: 4px; display: inline-flex; align-items: center; color: $primary; font-size: 25px; line-height: 1; margin-left: 8px; } .submit { width: 100%; height: 42px; margin-top: 14px; border: 0; border-radius: 4px; background: $primary; color: #fff; cursor: pointer; } .submit:disabled { opacity: .5; cursor: not-allowed; }
-.modal-mask { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: #0008; } .points-modal { position: relative; width: 420px; padding: 24px; background: #fff; border-radius: 8px; } .points-modal > button { position: absolute; top: 14px; right: 14px; border: 0; background: none; cursor: pointer; } .points-modal p { color: #666; font-size: 13px; } .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #eee; }
+.custom-modal-mask { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); }
+.custom-modal { width: 620px; max-width: calc(100vw - 40px); max-height: calc(100vh - 60px); display: flex; flex-direction: column; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
+.custom-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; color: #333; font-size: 16px; font-weight: 500; }
+.custom-modal-close { border: 0; background: transparent; color: #999; font-size: 16px; cursor: pointer; }
+.points-detail-modal { width: 420px; }
+.points-detail-body { padding: 0 24px 24px; }
+.points-detail-tip { color: #222; font-size: 16px; line-height: 1.55; }
+.points-detail-divider { height: 1px; margin: 14px 0 20px; background: #222; }
+.points-detail-row { display: flex; justify-content: space-between; padding: 9px 16px; color: #222; font-size: 15px; }
+.points-detail-row b { font-weight: 400; }
+.points-detail-note, .points-detail-empty { padding: 8px 16px 0; color: #999; font-size: 13px; }
+.points-detail-empty { text-align: center; }
 @media (max-width: 1000px) { .workspace { grid-template-columns: 210px 1fr; } .settings { grid-column: 1 / -1; } } @media (max-width: 760px) { .workspace, .workspace--empty { grid-template-columns: 1fr; overflow-y: auto; } }
 </style>

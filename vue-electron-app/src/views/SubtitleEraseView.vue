@@ -127,22 +127,37 @@ export default {
       exportRunning: false,
       exportFolderPath: '',
       exportFilePaths: [],
-      exportController: null
+      exportController: null,
+      autoRefreshTimer: null
     }
   },
   watch: { stateFilter() { this.currentPage = 1; this.loadList() } },
-  created() { this.loadList() },
-  activated() { this.loadList() },
+  created() { this.loadList(); this.startAutoRefresh() },
+  activated() { this.loadList(); this.startAutoRefresh() },
+  deactivated() { this.stopAutoRefresh() },
   beforeDestroy() {
     clearTimeout(this.searchTimer)
+    this.stopAutoRefresh()
     this.exportController?.abort()
   },
   methods: {
+    startAutoRefresh() {
+      this.stopAutoRefresh()
+      this.autoRefreshTimer = setInterval(() => {
+        if (!this.loading) this.loadList()
+      }, 60000)
+    },
+    stopAutoRefresh() {
+      if (this.autoRefreshTimer) {
+        clearInterval(this.autoRefreshTimer)
+        this.autoRefreshTimer = null
+      }
+    },
     async loadList() {
       this.loading = true
       this.errorMessage = ''
       try {
-        const response = await fetchSubtitleEraseList({ pageOffset: this.currentPage - 1, pageLimit: this.pageSize, state: this.stateFilter, name: this.keyword.trim() })
+        const response = await fetchSubtitleEraseList({ pageOffset: (this.currentPage - 1) * this.pageSize, pageLimit: this.pageSize, state: this.stateFilter, name: this.keyword.trim() })
         const envelope = response?.data || response
         const result = envelope?.data || envelope
         this.list = Array.isArray(result?.list) ? result.list : []

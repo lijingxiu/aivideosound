@@ -1,6 +1,6 @@
 <template>
   <div class="audio-remove-create">
-    <header class="page-head"><button class="back" aria-label="返回" @click="handleBack">‹</button><h2>新增</h2></header>
+    <header class="page-head"><button class="back" style="padding-bottom: 6px;" aria-label="返回" @click="handleBack">‹</button><h2>视频去背景音-新增</h2></header>
     <input ref="videoPicker" type="file" multiple accept="video/*,.mp4,.avi,.mov,.wmv,.mkv,.flv,.ts" hidden @change="handleVideoInput">
     <div class="workspace" :class="{ 'workspace--empty': !videos.length }">
       <VideoUploadArea v-if="!videos.length" @select="addVideos" />
@@ -26,14 +26,17 @@
     </div>
     <SubmitProgressModal :visible="submitting" :current-step="step" :step-status="status" />
     <div v-if="pointsDetailVisible" class="custom-modal-mask" @click.self="pointsDetailVisible = false">
-      <div class="custom-modal">
-        <div class="custom-modal-head"><span>积分消耗明细</span><button type="button" class="custom-modal-close" @click="pointsDetailVisible = false">✕</button></div>
+      <div class="custom-modal points-detail-modal">
+        <div class="custom-modal-head">
+          <span>积分消耗明细</span>
+          <button type="button" class="custom-modal-close" @click="pointsDetailVisible = false">✕</button>
+        </div>
         <div class="points-detail-body">
-          <div class="points-detail-tip">每个视频单独计费，每30秒为一个计费单元，不足30秒按30秒计算</div>
+          <div class="points-detail-tip">每个视频单独计费，每30秒为1个计费单位，不足30秒按30秒计算</div>
           <div class="points-detail-divider"></div>
           <div v-for="item in pointDetails" :key="item.label" class="points-detail-row"><span>{{ item.label }}</span><b>{{ item.points }}积分</b></div>
           <div v-if="!pointDetails.length" class="points-detail-empty">请先上传视频</div>
-          <div class="points-detail-note">人声背景音分离：10积分/30秒，成本为0.1元/分钟</div>
+          <div class="points-detail-note">当前积分消耗仅为预估，最终以实际消耗为准</div>
         </div>
       </div>
     </div>
@@ -145,11 +148,22 @@ export default {
 <style scoped lang="scss">
 $primary: #ed6200;
 .audio-remove-create { position: fixed; inset: 0; z-index: 10; box-sizing: border-box; padding: 20px 36px; background: #fff; overflow: hidden; display: flex; flex-direction: column; color: #202733; }
-.page-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; } .page-head h2 { margin: 0; font-size: 18px; font-weight: 600; } .back { border: 0; background: transparent; font-size: 34px; color: #666; cursor: pointer; }
+.page-head { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 14px; } .page-head h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 36px; } .back { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 36px; padding: 0; border: 0; background: transparent; color: #666; font-size: 34px; line-height: 1; cursor: pointer; }
 .workspace { display: grid; grid-template-columns: 170px minmax(360px, 1fr) 340px; gap: 24px; flex: 1; min-height: 0; overflow: hidden; } .workspace--empty { grid-template-columns: minmax(0, 1.35fr) minmax(280px, .9fr); }
 .video-side { min-width: 0; overflow: auto; } .upload-button { margin-bottom: 6px; width: 100px; } .upload-button:hover { border-color: $primary; color: $primary; } .side-tip { margin: 0 0 12px; color: #555; font-size: 12px; }
 .settings { padding-top: 34px; min-width: 0; position: relative; } .setting-block { margin-bottom: 24px; } .setting-label { margin-bottom: 16px; font-size: 14px; } .setting-block ::v-deep .el-radio { margin-right: 22px; } .setting-block ::v-deep .el-radio__input.is-checked .el-radio__inner { border-color: $primary; background: $primary; } .setting-block ::v-deep .el-radio__input.is-checked + .el-radio__label { color: #333; }
 .point-summary { position: absolute; right: 0; bottom: 32px; width: 100%; text-align: center; } .estimate { display: block; width: 100%; padding: 10px 0; border: 0; background: transparent; color: #333; cursor: pointer; } .estimate b { color: $primary; font-weight: 600; } .estimate-arrow { margin-left: 10px; color: $primary; font-size: 20px; } .submit { width: 220px; height: 38px; border: 0; border-radius: 4px; background: $primary; color: #fff; font-size: 14px; cursor: pointer; } .submit:disabled { background: #f2b58d; cursor: not-allowed; }
-.custom-modal-mask { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); } .custom-modal { width: 420px; background: #fff; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.16); } .custom-modal-head { display: flex; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #eee; font-weight: 600; } .custom-modal-close { border: 0; background: transparent; color: #999; cursor: pointer; } .points-detail-body { padding: 18px 20px; } .points-detail-tip, .points-detail-note { color: #999; font-size: 12px; line-height: 1.7; } .points-detail-divider { margin: 14px 0; border-top: 1px solid #eee; } .points-detail-row { display: flex; justify-content: space-between; margin: 12px 0; } .points-detail-row b { color: $primary; } .points-detail-empty { color: #999; text-align: center; padding: 20px; }
+.custom-modal-mask { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); }
+.custom-modal { width: 620px; max-width: calc(100vw - 40px); max-height: calc(100vh - 60px); display: flex; flex-direction: column; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
+.custom-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; color: #333; font-size: 16px; font-weight: 500; }
+.custom-modal-close { border: 0; background: transparent; color: #999; font-size: 16px; cursor: pointer; }
+.points-detail-modal { width: 420px; }
+.points-detail-body { padding: 0 24px 24px; }
+.points-detail-tip { color: #222; font-size: 16px; line-height: 1.55; }
+.points-detail-divider { height: 1px; margin: 14px 0 20px; background: #222; }
+.points-detail-row { display: flex; justify-content: space-between; padding: 9px 16px; color: #222; font-size: 15px; }
+.points-detail-row b { font-weight: 400; }
+.points-detail-note, .points-detail-empty { padding: 8px 16px 0; color: #999; font-size: 13px; }
+.points-detail-empty { text-align: center; }
 @media (max-width: 900px) { .audio-remove-create { padding: 16px; } .workspace { grid-template-columns: 150px minmax(300px, 1fr) 280px; gap: 12px; } .submit { width: 100%; } }
 </style>

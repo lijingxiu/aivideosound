@@ -78,7 +78,7 @@
 
         <!-- 手机号登录 -->
         <div v-else class="login-phone">
-          <h2 class="login-card__title">Hi，开启千音译制</h2>
+          <h2 class="login-card__title">Hi，开启千音传译</h2>
           <p class="login-card__subtitle">未注册的手机号验证通过后将自动注册</p>
 
           <div class="form-field">

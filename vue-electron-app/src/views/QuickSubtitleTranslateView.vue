@@ -175,7 +175,8 @@ export default {
       exportFolderPath: '',
       exportFilePaths: [],
       exportController: null,
-      searchTimer: null
+      searchTimer: null,
+      autoRefreshTimer: null
     }
   },
   watch: {
@@ -186,21 +187,39 @@ export default {
   },
   created() {
     this.loadList()
+    this.startAutoRefresh()
   },
   activated() {
     this.loadList()
+    this.startAutoRefresh()
+  },
+  deactivated() {
+    this.stopAutoRefresh()
   },
   beforeDestroy() {
     clearTimeout(this.searchTimer)
+    this.stopAutoRefresh()
     this.exportController?.abort()
   },
   methods: {
+    startAutoRefresh() {
+      this.stopAutoRefresh()
+      this.autoRefreshTimer = setInterval(() => {
+        if (!this.loading) this.loadList()
+      }, 60000)
+    },
+    stopAutoRefresh() {
+      if (this.autoRefreshTimer) {
+        clearInterval(this.autoRefreshTimer)
+        this.autoRefreshTimer = null
+      }
+    },
     async loadList() {
       this.loading = true
       this.errorMessage = ''
       try {
         const response = await fetchSubtitleRecognizeList({
-          pageOffset: this.currentPage - 1,
+          pageOffset: (this.currentPage - 1) * this.pageSize,
           pageLimit: this.pageSize,
           state: this.stateFilter,
           name: this.keyword.trim()

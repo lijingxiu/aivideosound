@@ -200,6 +200,7 @@ export default {
       exporting: false,
       exportProjectId: '',
       searchTimer: null,
+      autoRefreshTimer: null,
       transStates: {
         '-1': {label: '未开始', type: 'pending'},
         0: {label: '进行中', type: 'running'},
@@ -272,6 +273,7 @@ export default {
   created() {
     this.setProjectInfo()
     this.loadTasks()
+    this.startAutoRefresh()
     window.addEventListener('storage', this.onStorageExportEvent)
     window.addEventListener('qvt-export-show', this.showExportDialog)
     window.addEventListener('qvt-export-dialog-closed', this.onExportDialogClosed)
@@ -282,12 +284,14 @@ export default {
     window.addEventListener('qvt-export-show', this.showExportDialog)
     this.setProjectInfo()
     this.loadTasks()
+    this.startAutoRefresh()
     // 进入页面不自动弹出导出弹窗；导出进行中则以悬浮球呈现
     this.exportVisible = false
     this.exportFloating = this.exportRunning
     this.persistExportState()
   },
   deactivated() {
+    this.stopAutoRefresh()
     // 离开页面时移除导出弹窗事件监听并关闭弹窗；导出中则以悬浮球形式继续展示
     window.removeEventListener('qvt-export-show', this.showExportDialog)
     this.exportVisible = false
@@ -296,11 +300,24 @@ export default {
   },
   beforeDestroy() {
     clearTimeout(this.searchTimer)
+    this.stopAutoRefresh()
     window.removeEventListener('storage', this.onStorageExportEvent)
     window.removeEventListener('qvt-export-show', this.showExportDialog)
     window.removeEventListener('qvt-export-dialog-closed', this.onExportDialogClosed)
   },
   methods: {
+    startAutoRefresh() {
+      this.stopAutoRefresh()
+      this.autoRefreshTimer = setInterval(() => {
+        if (!this.loading) this.loadTasks()
+      }, 60000)
+    },
+    stopAutoRefresh() {
+      if (this.autoRefreshTimer) {
+        clearInterval(this.autoRefreshTimer)
+        this.autoRefreshTimer = null
+      }
+    },
     formatCreateTime(value) {
       const timestamp = Number(value)
       if (!Number.isFinite(timestamp) || timestamp <= 0) return '—'

@@ -10,8 +10,8 @@
     "electron:build": "npm run build && node -e \"const {execFileSync}=require('child_process'); execFileSync(require('ffmpeg-static'),['-version'],{stdio:'ignore'}); console.log('[ffmpeg] binary OK')\" && chmod +x node_modules/ffmpeg-static/ffmpeg && cross-env ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg --x64"
   },
   "build": {
-    "appId": "com.example.myapp",
-    "productName": "音译",
+    "appId": "com.qinyinchuanyi",
+    "productName": "千音传译",
     "directories": {
       "output": "ipa"
     },
