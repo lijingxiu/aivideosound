@@ -1,0 +1,171 @@
+vue-electron-app/src/views/LoginView.vue
+  90ffc88704b2162b 133,211
+vue-electron-app/src/views/NewProjectView.vue
+  90ffc88704b2162b 156,228-229,348
+vue-electron-app/src/components/common/CaptchaDialog.vue
+  430f35b448eef20e 5,143,163
+  90ffc88704b2162b 48,80,101-102
+vue-electron-app/src/utils/apiResult.js
+  90ffc88704b2162b 1-16
+vue-electron-app/src/views/QuickSubtitleTranslateView.vue
+  90ffc88704b2162b 150,229-231
+vue-electron-app/src/views/HomeView.vue
+  90ffc88704b2162b 91,180-181,183
+vue-electron-app/src/views/QuickVideoTranslateView.vue
+  90ffc88704b2162b 112,182-184
+vue-electron-app/src/components/common/SmsCodeField.vue
+  430f35b448eef20e 2,34
+vue-electron-app/src/views/VideoAudioRemoveCreateView.vue
+  90ffc88704b2162b 55,72,99,124
+vue-electron-app/src/views/SubtitleEraseCreateView.vue
+  90ffc88704b2162b 89,105,172
+vue-electron-app/src/components/project/AiVoiceLibrary.vue
+  90ffc88704b2162b 36,82-83,96-97
+vue-electron-app/src/components/project/TranslationDictionary.vue
+  90ffc88704b2162b 65,167-168
+vue-electron-app/server/releases/manifest.example.json
+  5ecb2c659b89b5e1 1-43
+vue-electron-app/src/views/UserCenterView.vue
+  78a36c127d639c74 58,160,172,195-201,212,222-224
+  90ffc88704b2162b 192-194,202-203,205,209-211,213-217,229-230,237-247,308
+  2321a051680fd48b 218-221
+  430f35b448eef20e 108-139,719-724,726-762,767,770-775
+vue-electron-app/src/views/VideoAudioRemoveView.vue
+  90ffc88704b2162b 103,140-142
+vue-electron-app/src/views/ProjectDetailView.vue
+  90ffc88704b2162b 149,271-272,295-296,338
+vue-electron-app/src/components/user/PointsDetailDialog.vue
+  78a36c127d639c74 10-13,15,19-28,30,162-199,203,212-219,252
+  90ffc88704b2162b 14,16,66,112-115,253-260,262-263,265,269-270
+vue-electron-app/src/store/index.js
+  78a36c127d639c74 33-36,40-42,45-50
+  90ffc88704b2162b 58-64,71-73
+vue-electron-app/src/views/QuickVideoTranslateCreateView.vue
+  90ffc88704b2162b 226,427-429,577
+vue-electron-app/out/main/main.js
+  430f35b448eef20e 460-465
+vue-electron-app/src/views/QuickVideoTranslateTasksView.vue
+  90ffc88704b2162b 176,391-392
+vue-electron-app/src/api/auth.js
+  90ffc88704b2162b 26
+vue-electron-app/src/components/layout/AppLayout.vue
+  78a36c127d639c74 74,77,85-101,108-110,114,147-158,167,243-277,504,508-514,522-585
+vue-electron-app/src/components/login/LoginBrandPanel.vue
+  430f35b448eef20e 6,10-11,45,47
+vue-electron-app/src/api/request.js
+  90ffc88704b2162b 2,7-17,19,21,24,32-64,71-84,86,88-92,94-106,108,110-112,115,117-134,136-148,152-174,176
+  5ecb2c659b89b5e1 135,175
+vue-electron-app/src/utils/wechatLogin.js
+  90ffc88704b2162b 48-73,77
+vue-electron-app/src/views/SubtitleEraseView.vue
+  90ffc88704b2162b 110,161-163
+vue-electron-app/src/views/ContactUsView.vue
+  90ffc88704b2162b 95,120-122
+vue-electron-app/src/views/QuickSubtitleTranslateCreateView.vue
+  90ffc88704b2162b 106,201,357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "bzl_git_version": "0.1.56",
+  "base_commit_sha": "cebb6f1facb767da0bc7aca3a99502dbf27263e9",
+  "prompts": {
+    "2321a051680fd48b": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "81d0742a-0439-4b12-8c67-f88213695992",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/81d0742a-0439-4b12-8c67-f88213695992/81d0742a-0439-4b12-8c67-f88213695992.jsonl",
+      "total_additions": 6,
+      "total_deletions": 2,
+      "accepted_lines": 4,
+      "overriden_lines": 0
+    },
+    "3488c4c68d59ad51": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "6a4d79a5-ffbe-4f78-bb7c-ec029da253d6",
+        "model": "gpt-6.2-sol",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/6a4d79a5-ffbe-4f78-bb7c-ec029da253d6/6a4d79a5-ffbe-4f78-bb7c-ec029da253d6.jsonl",
+      "total_additions": 105,
+      "total_deletions": 41,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "430f35b448eef20e": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c0286be3-29f1-4d1a-a0a9-c3c089271b42",
+        "model": "gpt-6.2-sol",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/c0286be3-29f1-4d1a-a0a9-c3c089271b42/c0286be3-29f1-4d1a-a0a9-c3c089271b42.jsonl",
+      "total_additions": 101,
+      "total_deletions": 22,
+      "accepted_lines": 98,
+      "overriden_lines": 0
+    },
+    "5ecb2c659b89b5e1": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "967d32c0-e9f0-434d-9b19-101a243b142f",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/967d32c0-e9f0-434d-9b19-101a243b142f/967d32c0-e9f0-434d-9b19-101a243b142f.jsonl",
+      "total_additions": 1375,
+      "total_deletions": 17,
+      "accepted_lines": 45,
+      "overriden_lines": 0
+    },
+    "78a36c127d639c74": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c0286be3-29f1-4d1a-a0a9-c3c089271b42",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/c0286be3-29f1-4d1a-a0a9-c3c089271b42/c0286be3-29f1-4d1a-a0a9-c3c089271b42.jsonl",
+      "total_additions": 258,
+      "total_deletions": 90,
+      "accepted_lines": 234,
+      "overriden_lines": 0
+    },
+    "90ffc88704b2162b": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "f65da700-e00c-4af2-84fd-b14de2faff95",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/f65da700-e00c-4af2-84fd-b14de2faff95/f65da700-e00c-4af2-84fd-b14de2faff95.jsonl",
+      "total_additions": 419,
+      "total_deletions": 216,
+      "accepted_lines": 309,
+      "overriden_lines": 1
+    },
+    "9b87df28532faa74": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "27a79f84-472b-425a-bf3b-f13802fe291f",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/27a79f84-472b-425a-bf3b-f13802fe291f/27a79f84-472b-425a-bf3b-f13802fe291f.jsonl",
+      "total_additions": 43,
+      "total_deletions": 0,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    }
+  }
+}
