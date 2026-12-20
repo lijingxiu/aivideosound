@@ -103,6 +103,7 @@ import { MAX_VIDEO_COUNT } from '@/constants/project'
 import { naturalSort, getFileExt, getBaseName, validateVideoFile } from '@/utils/videoValidator'
 import { fetchSubtitleRecognizeInfo, submitSubtitleRecognize } from '@/api/tool'
 import { getOriginalUploadPolicy } from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'QuickSubtitleTranslateCreateView',
@@ -197,7 +198,7 @@ export default {
     async loadInformation() {
       try {
         const response = await fetchSubtitleRecognizeInfo()
-        const data = response?.data || {}
+        const data = getBizData(response)
         this.information = data
         this.sourceLanguages = data.fromLanguageList || []
         this.destLanguageList = data.destLanguageList || []
@@ -353,8 +354,7 @@ export default {
     async uploadFileWithPolicy(file, extension, filePath) {
       const api = window.electronAPI
       if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端')
-      const policyResponse = await getOriginalUploadPolicy(extension)
-      const policy = policyResponse?.data || policyResponse
+      const policy = getBizData(await getOriginalUploadPolicy(extension))
       const resolvedPath = filePath || api.getFilePath?.(file)
       if (!resolvedPath) throw new Error(`无法读取待上传文件：${file?.name || extension}`)
       await api.uploadOssFile({

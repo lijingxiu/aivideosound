@@ -33,6 +33,7 @@
 <script>
 import { request } from '@/api/request'
 import { getProjectToken } from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'AiVoiceLibrary',
@@ -78,7 +79,8 @@ export default {
       try {
         const response = await request(`/Speaker${this.tab === 'fav' ? 'Fav' : ''}/GetList?${params.toString()}`)
         if (requestId !== this.requestId) return
-        this.speakers = (response?.data?.list || response?.list || []).map(item => ({ ...item, favId: Number(item.favId) || (this.tab === 'fav' ? Number(item.id) : 0) }))
+        const list = getBizData(response).list
+        this.speakers = (Array.isArray(list) ? list : []).map(item => ({ ...item, favId: Number(item.favId) || (this.tab === 'fav' ? Number(item.id) : 0) }))
       } catch (error) { if (requestId === this.requestId) { this.speakers = []; this.$message?.error(error.message || '获取音色列表失败') } }
       finally { if (requestId === this.requestId) this.loading = false }
     },
@@ -91,7 +93,8 @@ export default {
           else this.$set(speaker, 'favId', 0)
         } else {
           const response = await request(`/SpeakerFav/Add${params}`, { method: 'POST', body: JSON.stringify({ speakerId: speaker.id }) })
-          const favId = Number(response?.data?.favId || response?.data?.id || response?.favId || response?.id || 0)
+          const detail = getBizData(response)
+          const favId = Number(detail.favId || detail.id || 0)
           if (favId > 0) this.$set(speaker, 'favId', favId)
           else this.loadList()
         }

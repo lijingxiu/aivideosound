@@ -45,13 +45,36 @@ export function getWxRedirectUri() {
   return ''
 }
 
+// 登录方式切换使用 out-in 过渡，新面板会在旧面板退场动画结束后才插入 DOM，
+// 这里轮询等待容器真正挂载后再渲染二维码，避免误报「容器不存在」。
+function waitForContainer(containerId, timeout = 2000) {
+  return new Promise((resolve, reject) => {
+    const existing = document.getElementById(containerId)
+    if (existing) {
+      resolve(existing)
+      return
+    }
+
+    const startAt = Date.now()
+    const timer = setInterval(() => {
+      const container = document.getElementById(containerId)
+      if (container) {
+        clearInterval(timer)
+        resolve(container)
+        return
+      }
+      if (Date.now() - startAt >= timeout) {
+        clearInterval(timer)
+        reject(new Error('微信登录容器不存在'))
+      }
+    }, 30)
+  })
+}
+
 export async function renderWxLogin({ containerId, appId, scope = 'snsapi_login', redirectUri, state, style = 'white' }) {
   await loadWxLoginScript()
 
-  const container = document.getElementById(containerId)
-  if (!container) {
-    throw new Error('微信登录容器不存在')
-  }
+  const container = await waitForContainer(containerId)
 
   container.innerHTML = ''
 

@@ -86,6 +86,7 @@ import { MAX_VIDEO_COUNT } from '@/constants/project'
 import { getFileExt, getBaseName, naturalSort, validateVideoFile } from '@/utils/videoValidator'
 import { fetchSubtitleEraseInfo, submitSubtitleErase } from '@/api/tool'
 import { getOriginalUploadPolicy } from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'SubtitleEraseCreateView',
@@ -101,7 +102,7 @@ export default {
   created() { this.loadInfo() },
   beforeDestroy() { this.videos.forEach(video => video.objectUrl && URL.revokeObjectURL(video.objectUrl)) },
   methods: {
-    async loadInfo() { try { const response = await fetchSubtitleEraseInfo(); const data = response?.data || response; this.information = data; const config = data?.pointConfig || {}; this.standardPoints = Number(config.VideoErase) || 50; this.proPoints = Number(config.VideoErasePro) || 100 } catch (error) { console.warn('获取字幕擦除配置失败', error) } },
+    async loadInfo() { try { const response = await fetchSubtitleEraseInfo(); const data = getBizData(response); this.information = data; const config = data?.pointConfig || {}; this.standardPoints = Number(config.VideoErase) || 50; this.proPoints = Number(config.VideoErasePro) || 100 } catch (error) { console.warn('获取字幕擦除配置失败', error) } },
     handleBack() { if (!this.videos.length || this.submitting) return this.$router.push({ name: 'subtitle-erase' }); this.$confirm('已上传的视频和设置尚未提交，确定离开吗？', '提示', { confirmButtonText: '离开', cancelButtonText: '继续编辑', type: 'warning' }).then(() => this.$router.push({ name: 'subtitle-erase' })).catch(() => {}) },
     changeVersion(name) {
       if (name === this.versionTab) return
@@ -168,7 +169,7 @@ export default {
       this.$set(item, key, Number.isFinite(value) ? Math.max(0, Number(value.toFixed(1))) : 0)
     },
     removeTime(index) { this.times.splice(index, 1) },
-    async uploadFile(file, format, filePath) { const api = window.electronAPI; if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端'); const response = await getOriginalUploadPolicy(format); const policy = response?.data || response; const path = filePath || api.getFilePath?.(file); if (!path) throw new Error(`无法读取待上传文件：${file.name}`); await api.uploadOssFile({ host: policy.host, policy, filePath: path, fileName: file.name }); return policy.fileKey },
+    async uploadFile(file, format, filePath) { const api = window.electronAPI; if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端'); const policy = getBizData(await getOriginalUploadPolicy(format)); const path = filePath || api.getFilePath?.(file); if (!path) throw new Error(`无法读取待上传文件：${file.name}`); await api.uploadOssFile({ host: policy.host, policy, filePath: path, fileName: file.name }); return policy.fileKey },
     async firstFrame(video) {
       const api = window.electronAPI
       if (!api?.writeTempFile) throw new Error('当前应用不支持生成首帧图片，请重新安装桌面客户端')

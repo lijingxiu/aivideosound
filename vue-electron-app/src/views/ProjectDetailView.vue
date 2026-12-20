@@ -146,6 +146,7 @@
 import AppLayout from '@/components/layout/AppLayout.vue'
 import SubmitProgressModal from '@/components/project/SubmitProgressModal.vue'
 import {fetchOriginalList, fetchProjectList, getOriginalUploadPolicy, submitOriginal} from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 import {validateVideoFile, formatValidationMessage, getFileExt, getBaseName} from '@/utils/videoValidator'
 import {MAX_VIDEO_COUNT} from '@/constants/project'
 
@@ -267,7 +268,8 @@ export default {
       }
       try {
         const response = await fetchProjectList({pageOffset: 0, pageLimit: 50, name: ''})
-        const list = response?.data?.data?.list || response?.data?.list || response?.list || []
+        const result = getBizData(response)
+        const list = Array.isArray(result.list) ? result.list : []
         const matched = list.find(item => String(item.id) === id) || {}
         const expire = matched.expireTime || matched.expire_time || matched.validDays || matched.valid_days || ''
         if (matched.name) this.projectName = matched.name
@@ -290,7 +292,8 @@ export default {
           checkState: this.checkFilter,
           orderType: this.orderType
         });
-        this.materials = response?.data?.data?.list || response?.data?.list || response?.list || [];
+        const materialList = getBizData(response).list
+        this.materials = Array.isArray(materialList) ? materialList : [];
         this.selectedIds = []
       } catch (error) {
         this.errorMessage = error.message || '素材列表加载失败'
@@ -332,8 +335,7 @@ export default {
     async uploadFileWithPolicy(file, extension, filePath) {
       const api = window.electronAPI
       if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端')
-      const policyResponse = await getOriginalUploadPolicy(extension)
-      const policy = policyResponse?.data || policyResponse
+      const policy = getBizData(await getOriginalUploadPolicy(extension))
       const resolvedPath = filePath || api.getFilePath?.(file)
       if (!resolvedPath) throw new Error(`无法读取待上传文件：${file?.name || extension}`)
       const uploadResult = await api.uploadOssFile({

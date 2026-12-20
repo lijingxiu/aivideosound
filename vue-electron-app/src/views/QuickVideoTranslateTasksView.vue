@@ -173,6 +173,7 @@
 <script>
 import AppLayout from '@/components/layout/AppLayout.vue'
 import {fetchDubFastList, deleteDubFast, retryDubFast} from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'QuickVideoTranslateTasksView',
@@ -387,7 +388,8 @@ export default {
           name: this.keyword,
           state: this.statusFilter
         })
-        this.tasks = response?.data?.data?.list || response?.data?.list || response?.list || []
+        const result = getBizData(response)
+        this.tasks = Array.isArray(result.list) ? result.list : []
         this.selectedIds = []
         await this.loadExportStates()
       } catch (error) {

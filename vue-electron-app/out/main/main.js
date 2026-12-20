@@ -457,6 +457,13 @@ function createWindow() {
         },
     });
 
+    // Keep the native window title branded in both packaged and development builds.
+    mainWindow.on('page-title-updated', (event) => {
+        event.preventDefault();
+        mainWindow.setTitle(appName);
+    });
+    mainWindow.setTitle(appName);
+
     mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
         console.error('[窗口] 预加载脚本失败:', { preloadPath, error });
     });

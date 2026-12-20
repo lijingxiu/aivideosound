@@ -147,6 +147,7 @@ import {
   deleteSubtitleRecognize,
   retrySubtitleRecognize
 } from '@/api/tool'
+import { getBizData } from '@/utils/apiResult'
 
 const STATE_LABELS = {
   '-1': { label: '未开始', type: 'pending' },
@@ -225,10 +226,9 @@ export default {
           state: this.stateFilter,
           name: this.keyword.trim()
         })
-        const envelope = response?.data || response
-        const result = envelope?.data || envelope
-        this.list = Array.isArray(result?.list) ? result.list : []
-        this.total = Number(envelope?.page?.recordCount ?? result?.page?.recordCount ?? result?.total ?? this.list.length)
+        const result = getBizData(response)
+        this.list = Array.isArray(result.list) ? result.list : []
+        this.total = Number(result.page?.recordCount ?? result.total ?? this.list.length)
       } catch (error) {
         this.list = []
         this.total = 0

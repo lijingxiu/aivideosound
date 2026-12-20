@@ -2,7 +2,7 @@
   <el-dialog
     :visible="visible"
     title="安全验证"
-    width="420px"
+    width="460px"
     custom-class="captcha-dialog"
     append-to-body
     :close-on-click-modal="false"
@@ -45,6 +45,7 @@
 <script>
 import AppIcon from '@/components/common/AppIcon.vue'
 import { fetchCaptcha, sendSmsCode } from '@/api/user'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'CaptchaDialog',
@@ -76,7 +77,7 @@ export default {
       this.loadingCaptcha = true
       try {
         const result = await fetchCaptcha()
-        const data = result.data || result
+        const data = getBizData(result)
         this.captchaUuid = data.uuid
         this.captchaImage = data.picContent
           ? (data.picContent.startsWith('data:') ? data.picContent : `data:image/png;base64,${data.picContent}`)
@@ -97,8 +98,8 @@ export default {
           captchaValue: this.captchaValue,
           mobile: this.mobile
         })
-        const data = result.data || result
-        this.$message.success(data.message || result.message || '短信验证码已发送')
+        const data = result || {}
+        this.$message.success(data.message || '短信验证码已发送')
         this.close()
         this.$emit('sent')
       } catch (error) {
@@ -139,7 +140,7 @@ export default {
 
 .captcha-dialog__image {
   flex: 1;
-  height: 48px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -159,7 +160,7 @@ export default {
 
 .captcha-dialog__refresh {
   width: 48px;
-  height: 48px;
+  height: 64px;
   display: grid;
   place-items: center;
   color: #ff7a00;

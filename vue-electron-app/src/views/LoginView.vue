@@ -130,6 +130,7 @@ import SmsCodeField from '@/components/common/SmsCodeField.vue'
 import { USER_AGREEMENT_HTML, PRIVACY_POLICY_HTML } from '@/components/user/legalContent'
 import { fetchWxLoginParams, loginByWxWeb, loginByMobile, normalizeLoginResult } from '@/api/auth'
 import { getWxRedirectUri, renderWxLogin, waitForWxCode, clearWxLoginContainer } from '@/utils/wechatLogin'
+import { getBizData } from '@/utils/apiResult'
 
 const WECHAT_CONTAINER_ID = 'wechat-login-container'
 
@@ -207,7 +208,7 @@ export default {
 
       try {
         const result = await fetchWxLoginParams()
-        const params = (result && result.data) || result || {}
+        const params = getBizData(result)
         const { appId, scope, state } = params
         if (!appId || !state) throw new Error('微信登录参数获取失败，请稍后重试')
         if (sessionId !== this.wechatSessionId) return

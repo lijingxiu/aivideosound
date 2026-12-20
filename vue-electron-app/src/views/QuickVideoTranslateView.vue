@@ -109,6 +109,7 @@
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import {deleteFastProject, fetchProjectList, updateFastProjectInfo} from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'QuickVideoTranslateView',
@@ -178,9 +179,9 @@ export default {
           pageOffset: (this.currentPage - 1) * this.pageSize,
           pageLimit: this.pageSize
         })
-        const list = response?.data?.data?.list || response?.data?.list || response?.list || []
-        this.projects = list
-        this.total = response?.data?.page?.recordCount ?? response?.page?.recordCount ?? 0
+        const result = getBizData(response)
+        this.projects = Array.isArray(result.list) ? result.list : []
+        this.total = result.page?.recordCount ?? 0
       } catch (error) {
         this.projects = []
         this.total = 0

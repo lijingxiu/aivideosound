@@ -23,7 +23,7 @@ export function loginByWxWeb({ code, state }) {
 
 // 把 LoginResponseAO 规整为应用内统一使用的用户结构
 export function normalizeLoginResult(result) {
-  const payload = result && result.data ? result.data : result || {}
+  const payload = result || {}
   const token = payload.token || ''
   if (!token) {
     throw new Error(payload.message || '登录失败，请重试')

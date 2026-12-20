@@ -107,6 +107,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import SubtitleExportDialog from '@/components/project/SubtitleExportDialog.vue'
 import { MessageBox } from 'element-ui'
 import { fetchSubtitleEraseList, updateSubtitleEraseInfo, deleteSubtitleErase, retrySubtitleErase } from '@/api/tool'
+import { getBizData } from '@/utils/apiResult'
 
 const STATE_LABELS = {
   '-1': { label: '未开始', type: 'pending' },
@@ -157,11 +158,9 @@ export default {
       this.loading = true
       this.errorMessage = ''
       try {
-        const response = await fetchSubtitleEraseList({ pageOffset: (this.currentPage - 1) * this.pageSize, pageLimit: this.pageSize, state: this.stateFilter, name: this.keyword.trim() })
-        const envelope = response?.data || response
-        const result = envelope?.data || envelope
-        this.list = Array.isArray(result?.list) ? result.list : []
-        this.total = Number(envelope?.page?.recordCount ?? result?.page?.recordCount ?? result?.total ?? this.list.length)
+        const result = getBizData(await fetchSubtitleEraseList({ pageOffset: (this.currentPage - 1) * this.pageSize, pageLimit: this.pageSize, state: this.stateFilter, name: this.keyword.trim() }))
+        this.list = Array.isArray(result.list) ? result.list : []
+        this.total = Number(result.page?.recordCount ?? result.total ?? this.list.length)
       } catch (error) {
         this.list = []; this.total = 0
         if (!error.messageShown) this.errorMessage = error.message || '列表加载失败'

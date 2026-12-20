@@ -92,6 +92,7 @@
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { fetchHelpInfo } from '@/api/home'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'ContactUsView',
@@ -116,10 +117,9 @@ export default {
       this.errorMessage = ''
       try {
         const response = await fetchHelpInfo()
-        const envelope = response?.data || response
-        const result = envelope?.data || envelope
-        this.qrList = Array.isArray(result?.qrcode) ? result.qrcode : []
-        this.questionList = Array.isArray(result?.question) ? result.question : []
+        const result = getBizData(response)
+        this.qrList = Array.isArray(result.qrcode) ? result.qrcode : []
+        this.questionList = Array.isArray(result.question) ? result.question : []
         this.openIndex = this.questionList.length ? 0 : -1
       } catch (error) {
         this.qrList = []

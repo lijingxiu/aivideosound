@@ -1,0 +1,43 @@
+{
+  "channel": "stable",
+  "versions": [
+    {
+      "version": "0.2.0",
+      "minVersion": "0.1.0",
+      "forceUpdate": false,
+      "rollout": 100,
+      "releaseDate": "2026-12-20",
+      "notes": [
+        "修复长视频导出时字幕错位的问题",
+        "新增快速字幕翻译批量任务",
+        "优化应用启动速度与内存占用"
+      ],
+      "files": {
+        "darwin-x64": {
+          "path": "QianYin-0.2.0-mac-x64.dmg",
+          "fileName": "QianYin-0.2.0-mac-x64.dmg",
+          "size": 0,
+          "sha512": ""
+        },
+        "win32-x64": {
+          "path": "QianYin-0.2.0-win32-x64.exe",
+          "fileName": "QianYin-0.2.0-win32-x64.exe",
+          "size": 0,
+          "sha512": ""
+        }
+      }
+    },
+    {
+      "version": "0.1.0",
+      "minVersion": "",
+      "forceUpdate": false,
+      "rollout": 100,
+      "releaseDate": "2026-11-01",
+      "notes": ["首个正式版"],
+      "files": {
+        "darwin-x64": { "path": "", "fileName": "", "size": 0, "sha512": "" },
+        "win32-x64": { "path": "", "fileName": "", "size": 0, "sha512": "" }
+      }
+    }
+  ]
+}

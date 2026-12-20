@@ -88,6 +88,7 @@
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { fetchProjectList, deleteProject } from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 const SUBTITLE_SOURCE_NAMES = {
   1: '语音识别',
@@ -176,9 +177,10 @@ export default {
           pageLimit: this.pageSize,
           name: this.searchKeyword.trim()
         })
-        const list = response?.data?.data?.list || response?.data?.list || response?.list || []
+        const result = getBizData(response)
+        const list = Array.isArray(result.list) ? result.list : []
         this.projects = list
-        const recordCount = response?.data?.page?.recordCount ?? response?.page?.recordCount
+        const recordCount = result.page?.recordCount
         if (typeof recordCount === 'number') {
           this.hasNextPage = this.currentPage * this.pageSize < recordCount
         } else {

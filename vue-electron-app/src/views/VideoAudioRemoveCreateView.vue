@@ -52,6 +52,7 @@ import { MAX_VIDEO_COUNT } from '@/constants/project'
 import { naturalSort, getFileExt, getBaseName, validateVideoFile } from '@/utils/videoValidator'
 import { fetchAudioRemoveInfo, submitAudioRemove } from '@/api/tool'
 import { fetchProjectInfo, getOriginalUploadPolicy } from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'VideoAudioRemoveCreateView',
@@ -68,7 +69,7 @@ export default {
   beforeDestroy() { this.videos.forEach(video => { if (video.objectUrl?.startsWith('blob:')) URL.revokeObjectURL(video.objectUrl) }) },
   methods: {
     async loadInformation() {
-      try { const response = await fetchAudioRemoveInfo(); this.information = response?.data || response } catch (error) { console.warn('获取去背景音配置失败', error) }
+      try { this.information = getBizData(await fetchAudioRemoveInfo()) } catch (error) { console.warn('获取去背景音配置失败', error) }
     },
     async handleBack() {
       if (this.submitting) return
@@ -95,7 +96,7 @@ export default {
     removeVideo(id) { const video = this.videos.find(item => item.id === id); this.videos = this.videos.filter(item => item.id !== id); this.activeId = this.videos[0]?.id || ''; if (video?.objectUrl?.startsWith('blob:')) URL.revokeObjectURL(video.objectUrl) },
     async uploadFileWithPolicy(file, extension, filePath) {
       const api = window.electronAPI; if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端')
-      const policyResponse = await getOriginalUploadPolicy(extension); const policy = policyResponse?.data || policyResponse; const resolvedPath = filePath || api.getFilePath?.(file); if (!resolvedPath) throw new Error(`无法读取待上传文件：${file?.name || extension}`)
+      const policy = getBizData(await getOriginalUploadPolicy(extension)); const resolvedPath = filePath || api.getFilePath?.(file); if (!resolvedPath) throw new Error(`无法读取待上传文件：${file?.name || extension}`)
       await api.uploadOssFile({ host: policy.host, policy, filePath: resolvedPath, fileName: file?.name || extension }); return policy.fileKey
     },
     async splitVideo(video) {
@@ -120,7 +121,7 @@ export default {
       } finally { await window.electronAPI?.removeTempFiles?.([media.paths.mutePath, media.paths.audioPath]) }
     },
     async getLatestPoints() {
-      const response = await fetchProjectInfo(); const data = response?.data || response; return Number(data?.points ?? data?.point ?? data?.userPoints ?? data?.balance ?? this.$store.state.user?.points ?? 0)
+      const data = getBizData(await fetchProjectInfo()); return Number(data?.points ?? data?.point ?? data?.userPoints ?? data?.balance ?? this.$store.state.user?.points ?? 0)
     },
     async submit() {
       if (!this.videos.length) return this.$alert('请上传视频', '提示', { type: 'warning' })

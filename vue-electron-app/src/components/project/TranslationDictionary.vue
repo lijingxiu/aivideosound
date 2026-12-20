@@ -62,6 +62,7 @@
 </template>
 <script>
 import {addTranslationDictionary, deleteTranslationDictionary, fetchTranslationDictionaryList, updateTranslationDictionary} from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 import * as XLSX from 'xlsx'
 
 export default {
@@ -163,8 +164,8 @@ export default {
           destLangCode: this.targetLanguage,
           keyword: this.keyword
         })
-        const list = response?.data?.list || response?.list || []
-        this.entries = list.map(item => ({
+        const list = getBizData(response).list
+        this.entries = (Array.isArray(list) ? list : []).map(item => ({
           id: String(item.id),
           source: item.fromTerm || '',
           target: item.destTerm || '',

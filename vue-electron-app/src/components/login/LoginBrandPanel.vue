@@ -3,12 +3,12 @@
     <header class="brand-panel__head">
       <img class="brand-panel__mark" src="@/../public/app-icon.svg" alt="" />
       <span class="brand-panel__name">千音传译</span>
-      <span class="brand-panel__badge">AI 译制引擎</span>
+      <span class="brand-panel__badge">AI译制平台</span>
     </header>
 
     <div class="brand-panel__body">
-      <h1 class="brand-panel__slogan">视频翻译 · 配音 · 音译<br />一站式解决方案</h1>
-      <p class="brand-panel__desc">从字幕识别、整句润色到 AI 配音与压制导出，让每个视频低成本跨越语言边界。</p>
+      <h1 class="brand-panel__slogan">视频翻译 · 配音 · 压制<br />一站式解决方案</h1>
+      <p class="brand-panel__desc">从字幕识别、智能翻译到 AI 配音与压制导出，让每个视频低成本跨越语言边界。</p>
 
       <ul class="brand-panel__features">
         <li v-for="(item, index) in features" :key="item.title" class="feature" :style="{ animationDelay: `${0.22 + index * 0.09}s` }">
@@ -42,9 +42,9 @@ export default {
   data() {
     return {
       features: [
-        { icon: 'video', title: '视频翻译', desc: '多语种字幕识别，整句润色更自然' },
+        { icon: 'video', title: '视频翻译', desc: '多语种字幕识别，整句翻译润色更自然' },
         { icon: 'voice', title: 'AI 配音', desc: '音色与情感还原，配音真实自然' },
-        { icon: 'captions', title: '音译字幕', desc: '擦除、音译、压制导出一次完成' }
+        { icon: 'captions', title: '压制导出', desc: '字幕擦除、音画同步、合并导出一次完成' }
       ]
     }
   }

@@ -223,6 +223,7 @@ import {SUBTITLE_SOURCES, MAX_VIDEO_COUNT, SUPPORTED_CODECS} from '@/constants/p
 import {validateVideoFile, naturalSort, getFileExt, getBaseName} from '@/utils/videoValidator';
 import {calcTotalPoints, calcVideoPointDetails} from '@/utils/pointsCalculator';
 import {fetchProjectInfo, getOriginalUploadPolicy, submitProjectTask} from '@/api/project'
+import { getBizData } from '@/utils/apiResult'
 
 export default {
   components: {AppTooltip, VideoUploadArea, VideoListPanel, VideoPreview, SubmitProgressModal, TranslationDictionary, SubtitleBurnSettings, AiVoiceLibrary},
@@ -423,9 +424,9 @@ export default {
     async loadProjectInfo() {
       try {
         const response = await fetchProjectInfo()
-        this.projectInfo = response.data || {}
-        this.sourceLanguages = response.data?.fromLanguageList || []
-        this.targetLanguages = response.data?.destLanguageList || []
+        this.projectInfo = getBizData(response)
+        this.sourceLanguages = this.projectInfo.fromLanguageList || []
+        this.targetLanguages = this.projectInfo.destLanguageList || []
       } catch (error) {
         console.error('获取项目配置失败', error)
       }
@@ -573,8 +574,7 @@ export default {
     async uploadFileWithPolicy(file, extension, filePath) {
       const api = window.electronAPI
       if (!api?.uploadOssFile) throw new Error('当前应用不支持 OSS 上传，请重新安装桌面客户端')
-      const policyResponse = await getOriginalUploadPolicy(extension)
-      const policy = policyResponse?.data || policyResponse
+      const policy = getBizData(await getOriginalUploadPolicy(extension))
       const resolvedPath = filePath || api.getFilePath?.(file)
       if (!resolvedPath) throw new Error(`无法读取待上传文件：${file?.name || extension}`)
       const uploadResult = await api.uploadOssFile({

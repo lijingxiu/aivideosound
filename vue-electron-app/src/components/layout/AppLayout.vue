@@ -71,10 +71,10 @@
         </div>
         <div class="top-header__right">
           <button v-if="showTutorial" class="btn-outline">使用教程</button>
-          <div class="points-badge">
+          <button type="button" class="points-badge" @click="openPointsDetail">
             <AppIcon name="coin" :size="16" color="#ff7a00" />
             积分 {{ userPoints }}
-          </div>
+          </button>
         </div>
       </header>
 
@@ -82,16 +82,36 @@
         <slot />
       </main>
     </div>
+
+    <div class="profile-dialogs">
+      <PointsDetailDialog
+        :visible="pointsDialogVisible"
+        :point-left="pointLeft"
+        :expire-date="pointsExpireDate"
+        @update:visible="setPointsDialog"
+        @purchase="openPurchase"
+      />
+
+      <PointPackPurchaseDialog
+        :visible="purchaseDialogVisible"
+        :point-left="pointLeft"
+        @update:visible="setPurchaseDialog"
+        @success="handlePurchaseSuccess"
+      />
+    </div>
   </div>
 </template>
 
 <script>
 import AppLogo from '@/components/common/AppLogo.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import PointsDetailDialog from '@/components/user/PointsDetailDialog.vue'
+import PointPackPurchaseDialog from '@/components/user/PointPackPurchaseDialog.vue'
+import { fetchCurrentUser } from '@/api/user'
 
 export default {
   name: 'AppLayout',
-  components: { AppLogo, AppIcon },
+  components: { AppLogo, AppIcon, PointsDetailDialog, PointPackPurchaseDialog },
   data() {
     return {
       activeMenu: 'quick-video-translate',
@@ -124,6 +144,18 @@ export default {
     isFooterRoute() {
       return ['user-center', 'contact-us', 'system-settings'].includes(this.$route.name)
     },
+    pointsDialogVisible() {
+      return this.$store.state.pointsDialog
+    },
+    purchaseDialogVisible() {
+      return this.$store.state.purchaseDialog
+    },
+    pointLeft() {
+      return this.$store.getters.pointLeft
+    },
+    pointsExpireDate() {
+      return this.formatDate(this.$store.getters.pointExpireDate)
+    },
     pageTitle() {
       const all = [...this.scenarioMenus, ...this.toolMenus]
       if (this.$route.name === 'user-center') return '个人中心'
@@ -132,7 +164,7 @@ export default {
       return all.find(m => m.key === this.activeMenu)?.label || '视频译制'
     },
     userPoints() {
-      return this.$store.state.user?.points ?? 0
+      return this.$store.getters.pointLeft
     },
     headerSubtitle() {
       if (this.$route.name === 'user-center') return '管理账号资料、积分余额与 API 密钥'
@@ -208,6 +240,41 @@ export default {
     },
     toggleGroup(key) {
       this.expanded[key] = !this.expanded[key]
+    },
+    openPointsDetail() {
+      this.setPointsDialog(true)
+      if (this.$store.getters.isLoggedIn) this.refreshUser()
+    },
+    setPointsDialog(visible) {
+      this.$store.commit('SET_POINTS_DIALOG', visible)
+    },
+    setPurchaseDialog(visible) {
+      this.$store.commit('SET_PURCHASE_DIALOG', visible)
+    },
+    // 积分明细里的“立即购买”就地切到购买弹窗，路由不发生跳转
+    openPurchase() {
+      this.setPointsDialog(false)
+      this.setPurchaseDialog(true)
+    },
+    async handlePurchaseSuccess() {
+      this.$message.success('支付成功，积分已到账')
+      await this.refreshUser()
+    },
+    async refreshUser() {
+      try {
+        const result = await fetchCurrentUser()
+        const info = { ...(result || {}) }
+        delete info.token
+        const pointLeft = Number(info.pointLeft ?? info.points ?? 0)
+        await this.$store.dispatch('updateUser', { ...info, pointLeft, points: pointLeft })
+      } catch (error) {
+        if (!error.messageShown) this.$message.error(error.message || '获取用户信息失败')
+      }
+    },
+    formatDate(value) {
+      if (!value) return '—'
+      const date = new Date(value)
+      return Number.isNaN(date.getTime()) ? String(value).slice(0, 10) : date.toISOString().slice(0, 10)
     }
   }
 }
@@ -434,14 +501,86 @@ $border: #eee;
   padding: 6px 14px;
   border: 1px solid #ffe0c2;
   border-radius: 4px;
+  font-family: inherit;
   font-size: 13px;
   color: $primary;
   background: #fff8f0;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    border-color: $primary;
+    background: #fff1e2;
+  }
 }
 
 .main-content {
   flex: 1;
   overflow: auto;
   padding: 10px 28px;
+}
+
+// 全局积分弹窗外壳（与个人中心内的 profile-dialog 保持一致）
+.profile-dialogs {
+  ::v-deep .el-dialog {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    background:
+      radial-gradient(circle at 100% 0, rgba(255, 122, 0, 0.1), rgba(255, 122, 0, 0) 55%),
+      linear-gradient(180deg, #fffaf3 0%, #fff 170px);
+    box-shadow: 0 30px 70px rgba(23, 31, 52, 0.2);
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #ffb066, $primary 45%, #ffe2c7);
+    }
+  }
+
+  ::v-deep .el-dialog__header {
+    padding: 24px 26px 0;
+  }
+
+  ::v-deep .el-dialog__title {
+    position: relative;
+    padding-left: 13px;
+    color: #1f2329;
+    font-size: 17px;
+    font-weight: 600;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 4px;
+      height: 15px;
+      margin-top: -8px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #ffa03c, $primary);
+    }
+  }
+
+  ::v-deep .el-dialog__headerbtn {
+    top: 20px;
+    right: 18px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    transition: background 0.15s;
+
+    &:hover {
+      background: #fff1e3;
+    }
+  }
+
+  ::v-deep .el-dialog__body {
+    padding: 18px 26px 26px;
+  }
 }
 </style>

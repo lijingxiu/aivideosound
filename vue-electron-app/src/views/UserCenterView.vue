@@ -55,7 +55,7 @@
             </div>
             <div class="points-actions">
               <button class="btn btn--primary" @click="openPurchase">购买积分</button>
-              <button class="btn btn--ghost" @click="pointsDialog = true">积分明细</button>
+              <button class="btn btn--ghost" @click="openPointsDetail">积分明细</button>
             </div>
           </section>
 
@@ -105,27 +105,40 @@
       </div>
     </el-dialog>
 
-    <el-dialog title="绑定手机号" :visible.sync="phoneDialog" width="510px" custom-class="profile-dialog" :close-on-click-modal="false">
-      <div class="dialog-form phone-form">
-        <el-input v-model.trim="phoneDraft" maxlength="11" placeholder="请输入手机号" />
-        <SmsCodeField v-model="smsCode" :mobile="phoneDraft" @submit="savePhone" />
-        <p class="form-note">获取短信验证码前需先完成图形验证。</p>
-        <el-button type="primary" class="dialog-submit theme-button" :disabled="!canSubmitPhone" :loading="savingPhone" @click="savePhone">保存</el-button>
+    <el-dialog title="绑定手机号" :visible.sync="phoneDialog" width="480px" custom-class="profile-dialog phone-dialog" :close-on-click-modal="false">
+      <div class="phone-form">
+        <p class="phone-form__intro">绑定手机号后，可用于账号安全验证和接收验证码。</p>
+
+        <label class="phone-field-label" for="profile-mobile">手机号</label>
+        <el-input
+          id="profile-mobile"
+          v-model.trim="phoneDraft"
+          class="phone-form__input"
+          maxlength="11"
+          inputmode="numeric"
+          autocomplete="tel"
+          placeholder="请输入手机号"
+        />
+
+        <label class="phone-field-label" for="profile-sms-code">短信验证码</label>
+        <SmsCodeField
+          id="profile-sms-code"
+          v-model="smsCode"
+          :mobile="phoneDraft"
+          placeholder="请输入短信验证码"
+          @submit="savePhone"
+        />
+        <p class="form-note">获取验证码前需先完成图形安全验证。</p>
+
+        <el-button
+          type="primary"
+          class="dialog-submit theme-button phone-form__submit"
+          :disabled="!canSubmitPhone"
+          :loading="savingPhone"
+          @click="savePhone"
+        >绑定手机号</el-button>
       </div>
     </el-dialog>
-
-    <PointsDetailDialog
-      :visible.sync="pointsDialog"
-      :point-left="Number(user.pointLeft) || 0"
-      :expire-date="formatDate(user.pointExpireDate)"
-      @purchase="openPurchase"
-    />
-
-    <PointPackPurchaseDialog
-      :visible.sync="purchaseDialog"
-      :point-left="Number(user.pointLeft) || 0"
-      @success="handlePurchaseSuccess"
-    />
     </div>
   </AppLayout>
 </template>
@@ -134,8 +147,6 @@
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import SmsCodeField from '@/components/common/SmsCodeField.vue'
-import PointsDetailDialog from '@/components/user/PointsDetailDialog.vue'
-import PointPackPurchaseDialog from '@/components/user/PointPackPurchaseDialog.vue'
 import {
   fetchCurrentUser,
   updateUserName,
@@ -146,7 +157,7 @@ import {
 
 export default {
   name: 'UserCenterView',
-  components: { AppLayout, AppIcon, SmsCodeField, PointsDetailDialog, PointPackPurchaseDialog },
+  components: { AppLayout, AppIcon, SmsCodeField },
   data() {
     return {
       user: {},
@@ -158,9 +169,7 @@ export default {
       phoneDraft: '',
       smsCode: '',
       savingPhone: false,
-      keyVisible: false,
-      pointsDialog: false,
-      purchaseDialog: false
+      keyVisible: false
     }
   },
   computed: {
@@ -168,7 +177,7 @@ export default {
       return (this.user.name || '用').slice(0, 1).toUpperCase()
     },
     levelLabel() {
-      return { 0: '普通用户', 1: '中级会员', 2: '高级会员' }[this.user.level] || ''
+      return { 0: '普通用户', 1: '高级用户', 2: '尊享用户', 3: '至臻用户' }[Number(this.user.level)] ?? ''
     },
     maskedKey() {
       return this.user.apiKey ? `******${this.user.apiKey.slice(-4)}` : ''
@@ -180,20 +189,61 @@ export default {
       return this.validPhone && /^\d{4,6}$/.test(this.smsCode)
     }
   },
+  watch: {
+    '$route.query.purchase'() {
+      this.openPurchaseFromQuery()
+    },
+    // 购买成功后弹窗由 AppLayout 统一处理，这里同步卡片上的积分数
+    '$store.state.user.points'(value) {
+      const pointLeft = Number(value || 0)
+      if (pointLeft !== Number(this.user.pointLeft || 0)) {
+        this.user = { ...this.user, pointLeft }
+      }
+    }
+  },
   async created() {
+    this.openPurchaseFromQuery()
     await this.loadUser()
   },
   methods: {
+    // 接口返回 40001（积分不足）时会带上 purchase=1 跳转到个人中心，自动弹出购买积分弹窗
+    openPurchaseFromQuery() {
+      if (!this.$route.query.purchase) return
+      this.$store.commit('SET_PURCHASE_DIALOG', true)
+      const query = { ...this.$route.query }
+      delete query.purchase
+      delete query._
+      this.$router.replace({ query }).catch(() => {})
+    },
+    openPurchase() {
+      this.$store.commit('SET_POINTS_DIALOG', false)
+      this.$store.commit('SET_PURCHASE_DIALOG', true)
+    },
+    openPointsDetail() {
+      this.$store.commit('SET_POINTS_DIALOG', true)
+    },
     async loadUser(silent = false) {
       if (!silent) this.loading = true
       try {
         const result = await fetchCurrentUser()
-        this.user = result.data || result
+        this.user = result || {}
+        this.syncStoreUser(this.user)
       } catch (error) {
         if (!error.messageShown) this.$message.error(error.message || '获取用户信息失败')
       } finally {
         if (!silent) this.loading = false
       }
+    },
+    // 把最新拉取到的用户信息（尤其是积分）同步回全局 store，右上角积分即时更新
+    syncStoreUser(userInfo) {
+      const info = { ...(userInfo || {}) }
+      delete info.token
+      const pointLeft = Number(info.pointLeft ?? info.points ?? 0)
+      this.$store.dispatch('updateUser', {
+        ...info,
+        pointLeft,
+        points: pointLeft
+      })
     },
     formatDate(value) {
       if (!value) return '—'
@@ -239,13 +289,6 @@ export default {
         this.savingPhone = false
       }
     },
-    openPurchase() {
-      this.purchaseDialog = true
-    },
-    async handlePurchaseSuccess() {
-      this.$message.success('支付成功，积分已到账')
-      await this.loadUser(true)
-    },
     async copyKey() {
       try {
         await navigator.clipboard.writeText(this.user.apiKey)
@@ -262,7 +305,7 @@ export default {
           type: 'warning'
         })
         const result = await createApiKey()
-        this.user = { ...this.user, ...(result.data || result) }
+        this.user = { ...this.user, ...(result || {}) }
         this.keyVisible = false
         this.$message.success('API密钥创建成功')
       } catch (error) {
@@ -673,18 +716,63 @@ $soft-bg: #f7f8fa;
 }
 
 .phone-form {
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 4px 2px 2px;
+}
 
-  > .el-input {
-    width: 100%;
+.phone-form__intro {
+  margin: 0 0 6px;
+  color: $text-sub;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.phone-field-label {
+  margin-top: 4px;
+  color: $text;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.phone-form__input {
+  width: 100%;
+
+  ::v-deep .el-input__inner {
+    height: 46px;
+    color: $text;
+    border-color: #f2e4d0;
+    border-radius: 12px;
+    background: #fff;
+    transition: border-color 0.18s, box-shadow 0.18s;
+
+    &:hover {
+      border-color: #f0c896;
+    }
+
+    &:focus {
+      border-color: #ffb366;
+      box-shadow: 0 0 0 4px rgba(255, 122, 0, 0.08);
+    }
+
+    &::placeholder {
+      color: #c4b59f;
+    }
   }
 }
 
 .form-note {
-  align-self: flex-start;
-  margin: -4px 0 4px;
+  margin: -2px 0 6px;
   color: $text-muted;
   font-size: 12px;
+  line-height: 1.5;
+}
+
+.phone-form__submit {
+  align-self: center;
+  margin-top: 8px;
 }
 
 .profile-dialogs {

@@ -129,6 +129,7 @@
 import QRCode from 'qrcode'
 import AppIcon from '@/components/common/AppIcon.vue'
 import MemberAgreementDialog from '@/components/user/MemberAgreementDialog.vue'
+import { getBizData } from '@/utils/apiResult'
 import {
   fetchPointPackProducts,
   createPointPackWxOrder,
@@ -222,10 +223,9 @@ export default {
       this.productsLoading = true
       try {
         const response = await fetchPointPackProducts()
-        const envelope = response?.data || response
-        const result = envelope?.data || envelope
-        this.products = Array.isArray(result?.list) ? result.list : []
-        this.payTip = result?.payTip || ''
+        const result = getBizData(response)
+        this.products = Array.isArray(result.list) ? result.list : []
+        this.payTip = result.payTip || ''
         if (this.products.length) {
           this.selectedId = this.products[0].id
           await this.createOrder()
@@ -261,18 +261,18 @@ export default {
         const action = orderChannel === 'ali' ? createPointPackAliOrder : createPointPackWxOrder
         const response = await action(this.selectedPack.id)
         if (seq !== this.orderSeq) return
-        const envelope = response?.data || response
-        const result = envelope?.data || envelope
+        const result = getBizData(response)
         const payContent = orderChannel === 'ali'
-          ? this.buildAlipayPayUrl(result?.payParams)
-          : result?.payCodeUrl
+          ? this.buildAlipayPayUrl(result.payParams)
+          : result.payCodeUrl
         if (!payContent) {
           this.payState = 'failed'
           return
         }
         let qrDataUrl = await QRCode.toDataURL(String(payContent), {
           margin: 2,
-          width: 512,
+          // 二维码展示尺寸较大，生成更高分辨率的图片保证清晰
+          width: 1024,
           errorCorrectionLevel: 'H',
           color: { dark: '#1f2329', light: '#ffffff' }
         })
@@ -396,9 +396,8 @@ export default {
       }
       try {
         const response = await fetchPointPackOrder(this.orderUuid)
-        const envelope = response?.data || response
-        const result = envelope?.data || envelope
-        const state = Number(result?.state)
+        const result = getBizData(response)
+        const state = Number(result.state)
         if (state === 1) {
           this.stopPolling()
           this.payState = 'success'
@@ -612,7 +611,7 @@ $border: #eef0f3;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 236px;
+  width: 292px;
 }
 
 .pay-tabs {
@@ -670,8 +669,8 @@ $border: #eef0f3;
 .qr-panel {
   display: grid;
   place-items: center;
-  width: 208px;
-  height: 208px;
+  width: 268px;
+  height: 268px;
   margin-top: 10px;
   background: #fff;
   border: 1px solid $border;
@@ -679,8 +678,8 @@ $border: #eef0f3;
 }
 
 .qr-image {
-  width: 186px;
-  height: 186px;
+  width: 240px;
+  height: 240px;
   display: block;
 }
 

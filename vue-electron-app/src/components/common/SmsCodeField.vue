@@ -1,5 +1,5 @@
 <template>
-  <div class="sms-field" :class="{ 'sms-field--focus': focused }">
+  <div :id="id" class="sms-field" :class="{ 'sms-field--focus': focused }">
     <input
       class="sms-field__input"
       type="text"
@@ -31,6 +31,7 @@ export default {
   name: 'SmsCodeField',
   components: { CaptchaDialog },
   props: {
+    id: { type: String, default: '' },
     value: { type: String, default: '' },
     mobile: { type: String, default: '' },
     placeholder: { type: String, default: '请输入验证码' }
