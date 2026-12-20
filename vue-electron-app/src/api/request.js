@@ -1,11 +1,27 @@
 import { API_BASE_URL } from '@/config'
 import { Message } from 'element-ui'
+import store from '@/store'
+
+const LOGIN_ENDPOINTS = ['/User/LoginMobile', '/User/LoginWxWeb']
 
 class ApiError extends Error {
   constructor(message, code, status) {
     super(message)
     this.code = code
     this.status = status
+  }
+}
+
+function isLoginEndpoint(url) {
+  return LOGIN_ENDPOINTS.some(endpoint => url.startsWith(endpoint))
+}
+
+// token 失效时清理登录态并回到登录页，避免继续用过期凭据请求
+function handleUnauthorized(url) {
+  if (isLoginEndpoint(url)) return
+  if (store.getters.isLoggedIn) store.dispatch('logout')
+  if (!window.location.hash.startsWith('#/login')) {
+    window.location.hash = '#/login'
   }
 }
 
@@ -38,6 +54,7 @@ async function request(url, options = {}) {
     )
     Message.error(error.message)
     error.messageShown = true
+    if (response.status === 401) handleUnauthorized(url)
     throw error
   }
 
@@ -49,6 +66,7 @@ async function request(url, options = {}) {
     )
     Message.error(error.message)
     error.messageShown = true
+    if (Number(data?.code) === 401) handleUnauthorized(url)
     throw error
   }
 

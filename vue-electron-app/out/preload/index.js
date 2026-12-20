@@ -22,6 +22,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
     readFileBytes: (filePath) => ipcRenderer.invoke('read-file-bytes', filePath),
     removeTempFiles: (paths) => ipcRenderer.invoke('remove-temp-files', paths),
     uploadOssFile: (data) => ipcRenderer.invoke('upload-oss-file', data),
+    setWechatRedirectUri: (redirectUri) => ipcRenderer.invoke('wechat-set-redirect-uri', redirectUri),
+    watchWechatFrame: (enable) => ipcRenderer.invoke('wechat-frame-watch', enable),
+    onWechatFrameState: (callback) => {
+        const listener = (_event, state) => callback(state)
+        ipcRenderer.on('wechat-frame-state', listener)
+        return () => ipcRenderer.removeListener('wechat-frame-state', listener)
+    },
+    onCheckUpdate: (callback) => {
+        const listener = () => callback()
+        ipcRenderer.on('app-check-update', listener)
+        return () => ipcRenderer.removeListener('app-check-update', listener)
+    },
+    onWechatLoginCode: (callback) => {
+        const listener = (_event, payload) => callback(payload)
+        ipcRenderer.on('wechat-login-code', listener)
+        return () => ipcRenderer.removeListener('wechat-login-code', listener)
+    },
     getFontsDir: () => ipcRenderer.invoke('get-fonts-dir'),
     openExportFolder: (projectId) => ipcRenderer.invoke('open-export-folder', projectId),
     checkExportedVideo: (data) => ipcRenderer.invoke('check-exported-video', data),

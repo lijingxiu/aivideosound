@@ -69,13 +69,18 @@ export default {
     window.addEventListener('qvt-export-state-change', this.refreshExportState)
     window.addEventListener('storage', this.refreshExportState)
     this.startDotTimer()
+    this.disposeCheckUpdate = window.electronAPI?.onCheckUpdate?.(this.handleCheckUpdate)
   },
   beforeDestroy() {
     window.removeEventListener('qvt-export-state-change', this.refreshExportState)
     window.removeEventListener('storage', this.refreshExportState)
     this.stopDotTimer()
+    if (this.disposeCheckUpdate) this.disposeCheckUpdate()
   },
   methods: {
+    handleCheckUpdate() {
+      this.$message.info('当前已是最新版本')
+    },
     startDotTimer() {
       this.stopDotTimer()
       this.dotCount = 1

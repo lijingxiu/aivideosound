@@ -22,8 +22,12 @@
     <path v-else-if="name === 'lipsync'" fill="currentColor" d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm192 512c0 35.3-28.7 64-64 64H384c-35.3 0-64-28.7-64-64s28.7-64 64-64h256c35.3 0 64 28.7 64 64z"/>
     <path v-else-if="name === 'folder'" fill="currentColor" d="M128 256h320l64 64h384v448H128V256zm64 128v256h640V448H448l-64-64H192z"/>
     <path v-else-if="name === 'user'" fill="currentColor" d="M512 512a192 192 0 1 0 0-384 192 192 0 0 0 0 384zm0 64c-176.7 0-320 89.9-320 201.3V832h640v-54.7C832 665.9 688.7 576 512 576z"/>
-    <path v-else-if="name === 'gift'" fill="currentColor" d="M832 384H704V256c0-70.7-57.3-128-128-128-40.5 0-76.5 18.9-100 48.4C452.5 146.9 416.5 128 376 128c-70.7 0-128 57.3-128 128v128H192c-35.3 0-64 28.7-64 64v128c0 35.3 28.7 64 64 64v256c0 35.3 28.7 64 64 64h512c35.3 0 64-28.7 64-64V640c35.3 0 64-28.7 64-64V448c0-35.3-28.7-64-64-64zM376 256c0-35.3 28.7-64 64-64s64 28.7 64 64v128H376V256zm192 0c0-35.3 28.7-64 64-64s64 28.7 64 64v128H568V256z"/>
     <path v-else-if="name === 'contact'" fill="currentColor" d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm-32 576h64v64h-64v-64zm0-320h64v256h-64V320z"/>
+    <g v-else-if="name === 'settings'" fill="none" stroke="currentColor" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="512" cy="512" r="196" />
+      <path d="M512 250V176M512 774v74M250 512H176M774 512h74" />
+      <path d="M373 373l-52-52M651 651l52 52M651 373l52-52M373 651l-52 52" />
+    </g>
     <path v-else-if="name === 'search'" fill="currentColor" d="M448 128c176.7 0 320 143.3 320 320s-143.3 320-320 320S128 624.7 128 448 271.3 128 448 128zm0 64C306.9 192 192 306.9 192 448s114.9 256 256 256 256-114.9 256-256S589.1 192 448 192zm192 384l128 128-45.3 45.3-128-128 45.3-45.3z"/>
     <path v-else-if="name === 'plus'" fill="currentColor" d="M480 192h64v288h288v64H544v288h-64V544H192v-64h288V192z"/>
     <path v-else-if="name === 'more'" fill="currentColor" d="M256 448a64 64 0 1 0 0-128 64 64 0 0 0 0 128zm256 0a64 64 0 1 0 0-128 64 64 0 0 0 0 128zm256 0a64 64 0 1 0 0-128 64 64 0 0 0 0 128z"/>
@@ -34,6 +38,21 @@
     <path v-else-if="name === 'coin'" fill="currentColor" d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 704c-141.4 0-256-114.6-256-256h512c0 141.4-114.6 256-256 256zm0-384c70.7 0 128 57.3 128 128H384c0-70.7 57.3-128 128-128z"/>
     <path v-else-if="name === 'close'" fill="currentColor" d="M563.8 512l262.5-262.5c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L512 466.2 249.5 203.7c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L466.2 512 203.7 774.5c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L512 557.8l262.5 262.5c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L563.8 512z"/>
     <path v-else-if="name === 'refresh'" fill="currentColor" d="M512 128c-212.1 0-384 171.9-384 384h64c0-176.7 143.3-320 320-320 70.7 0 135.5 22.9 188.5 61.5L640 384h256V128l-73.4 73.4C758.5 146.7 639.8 128 512 128zm256 384c0 176.7-143.3 320-320 320-70.7 0-135.5-22.9-188.5-61.5L384 640H128v256l73.4-73.4C265.5 877.3 384.2 896 512 896c212.1 0 384-171.9 384-384h-64z"/>
+    <path v-else-if="name === 'edit'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round" d="M128 896h192l512-512-192-192-512 512v192zM704 192l128 128"/>
+    <g v-else-if="name === 'eye'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M64 512s160-288 448-288 448 288 448 288-160 288-448 288S64 512 64 512z" />
+      <circle cx="512" cy="512" r="144" />
+    </g>
+    <g v-else-if="name === 'eye-off'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M704 264c122 66 192 152 224 200-40 72-152 264-416 264-84 0-158-22-220-56M320 760C198 694 128 608 96 560c40-72 152-264 416-264 84 0 158 22 220 56" />
+      <path d="M160 160l704 704" />
+    </g>
+    <g v-else-if="name === 'copy'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="320" y="320" width="576" height="576" rx="64" />
+      <path d="M704 320V192a64 64 0 0 0-64-64H192a64 64 0 0 0-64 64v448a64 64 0 0 0 64 64h128" />
+    </g>
+    <path v-else-if="name === 'logout'" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round" stroke-linejoin="round" d="M640 704l192-192-192-192M832 512H384M576 128H192a64 64 0 0 0-64 64v640a64 64 0 0 0 64 64h384"/>
+    <path v-else-if="name === 'reload'" fill="none" stroke="currentColor" stroke-width="72" stroke-linecap="round" stroke-linejoin="round" d="M864 320V128L768 224a352 352 0 1 0 96 352h-96a256 256 0 1 1-66-171l-94 94h256V320z"/>
   </svg>
 </template>
 

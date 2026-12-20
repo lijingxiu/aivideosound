@@ -1,9 +1,9 @@
 import { request } from './request'
+import store from '@/store'
 
-const TEMP_PROJECT_TOKEN = '21d6bb52-0496-4cad-96e4-630b79cd738e'
-
+// 统一取当前登录用户的 token（登录成功后由 store 持有，未登录时为空）
 export function getProjectToken() {
-  return TEMP_PROJECT_TOKEN
+  return store.state.user?.token || ''
 }
 
 export function fetchProjectInfo() {

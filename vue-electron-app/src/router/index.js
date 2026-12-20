@@ -6,6 +6,24 @@ Vue.use(Router)
 
 const routes = [
   {
+    path: '/user-center',
+    name: 'user-center',
+    component: () => import('../views/UserCenterView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/contact-us',
+    name: 'contact-us',
+    component: () => import('../views/ContactUsView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/system-settings',
+    name: 'system-settings',
+    component: () => import('../views/SystemSettingsView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('../views/LoginView.vue'),

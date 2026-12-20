@@ -5,10 +5,24 @@ Vue.use(Vuex)
 
 const AUTH_KEY = 'qianyin_auth'
 
+// 早期版本写入过模拟 token，读取时直接丢弃，避免把假 token 带去接口
+const LEGACY_TOKEN_PREFIXES = ['mock-token-', 'test-token-']
+
+function isValidToken(token) {
+  if (!token || typeof token !== 'string') return false
+  return !LEGACY_TOKEN_PREFIXES.some(prefix => token.startsWith(prefix))
+}
+
 function loadAuth() {
   try {
     const raw = localStorage.getItem(AUTH_KEY)
-    return raw ? JSON.parse(raw) : null
+    if (!raw) return null
+    const auth = JSON.parse(raw)
+    if (!auth || !isValidToken(auth.token)) {
+      localStorage.removeItem(AUTH_KEY)
+      return null
+    }
+    return auth
   } catch {
     return null
   }
@@ -19,7 +33,8 @@ export default new Vuex.Store({
     user: loadAuth()
   },
   getters: {
-    isLoggedIn: state => !!state.user?.token
+    isLoggedIn: state => isValidToken(state.user?.token),
+    token: state => state.user?.token || ''
   },
   mutations: {
     SET_USER(state, user) {

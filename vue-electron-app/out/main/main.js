@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu, MenuItem, net } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, net, session } = require('electron');
 const { join, extname } = require('path');
 const appName = '千音传译';
 app.setName(appName);
@@ -305,6 +305,145 @@ async function exportBurnVideo(event, { taskId, projectId, materialName, videoUr
     return { path: outputPath };
 }
 
+// 微信扫码登录：桌面端无法读取跨域 iframe 的跳转地址，改为在主进程拦截
+// 授权回调地址的跳转，把 code / state 通过 IPC 交给渲染进程完成登录。
+let wechatRedirectPrefix = '';
+let wechatWebRequestHooked = false;
+
+function parseWechatCallbackUrl(url) {
+    try {
+        const searchParams = new URL(url).searchParams;
+        const code = searchParams.get('code');
+        if (!code) return null;
+        return { code, state: searchParams.get('state') || '' };
+    } catch {
+        return null;
+    }
+}
+
+function hookWechatRedirect(redirectUri) {
+    wechatRedirectPrefix = redirectUri;
+    if (wechatWebRequestHooked) return;
+    wechatWebRequestHooked = true;
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+        if (!wechatRedirectPrefix || !details.url.startsWith(wechatRedirectPrefix)) {
+            callback({});
+            return;
+        }
+        const payload = parseWechatCallbackUrl(details.url);
+        callback({ cancel: true });
+        if (!payload) return;
+        BrowserWindow.getAllWindows().forEach(win => {
+            if (!win.isDestroyed()) win.webContents.send('wechat-login-code', payload);
+        });
+    });
+}
+
+ipcMain.handle('wechat-set-redirect-uri', (_event, redirectUri) => {
+    if (!redirectUri) return false;
+    hookWechatRedirect(String(redirectUri));
+    return true;
+});
+
+// 微信登录页有两种视图：二维码视图(qr) 与扫码后的授权视图(quick)，内容高度不同。
+// 主进程可跨域读取 iframe 内容，据此通知渲染进程切换展示区域，使两者都居中/贴合。
+let wechatFrameWatchTimer = null;
+let wechatFrameState = 'unknown';
+
+function stopWechatFrameWatch() {
+    if (wechatFrameWatchTimer) {
+        clearInterval(wechatFrameWatchTimer);
+        wechatFrameWatchTimer = null;
+    }
+    wechatFrameState = 'unknown';
+}
+
+async function detectWechatFrameState(webContents) {
+    let frames = [];
+    try {
+        frames = (webContents.mainFrame?.framesInSubtree || []).filter(frame => {
+            try {
+                return /open\.weixin\.qq\.com\/connect\/qrconnect/i.test(frame.url || '');
+            } catch {
+                return false;
+            }
+        });
+    } catch {
+        return 'unknown';
+    }
+    for (const frame of frames) {
+        try {
+            const state = await frame.executeJavaScript(`(() => {
+                // 微信页面里存在隐藏模板(#tpl_for_page)的同名节点，必须取实际有布局高度的可见节点
+                const visible = (sel) => Array.from(document.querySelectorAll(sel)).some((el) => {
+                    const style = getComputedStyle(el);
+                    if (style.display === 'none' || style.visibility === 'hidden') return false;
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.height > 0;
+                });
+                if (visible('.js_quick_login')) return 'quick';
+                if (visible('.js_normal_login')) return 'qr';
+                return 'qr';
+            })()`);
+            if (state === 'quick' || state === 'qr') return state;
+        } catch {
+            // 页面尚未就绪，稍后重试
+        }
+    }
+    return 'unknown';
+}
+
+function startWechatFrameWatch(webContents) {
+    stopWechatFrameWatch();
+    wechatFrameWatchTimer = setInterval(async () => {
+        if (!webContents || webContents.isDestroyed()) {
+            stopWechatFrameWatch();
+            return;
+        }
+        const state = await detectWechatFrameState(webContents);
+        if (webContents.isDestroyed()) return;
+        if (state !== wechatFrameState) {
+            wechatFrameState = state;
+            if (state === 'qr' || state === 'quick') {
+                console.log('[微信登录] iframe 视图:', state);
+                webContents.send('wechat-frame-state', state);
+            }
+        }
+    }, 800);
+}
+
+ipcMain.handle('wechat-frame-watch', (event, enable) => {
+    if (enable) {
+        startWechatFrameWatch(event.sender);
+    } else {
+        stopWechatFrameWatch();
+    }
+    return true;
+});
+
+// 应用菜单只保留一个「偏好设置」，其中仅提供「检查更新」
+function buildAppMenu() {
+    // Electron 就绪时会用默认进程名覆盖之前设置的 app.name，这里重新设置，
+    // 使 macOS 菜单栏左上角显示「千音传译」而不是 Electron
+    app.setName(appName);
+    const template = [
+        {
+            label: appName,
+            submenu: [
+                {
+                    label: '检查更新',
+                    click: () => {
+                        BrowserWindow.getAllWindows().forEach(win => {
+                            if (!win.isDestroyed()) win.webContents.send('app-check-update');
+                        });
+                    }
+                }
+            ]
+        }
+    ];
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createWindow() {
     const mainWindow = new BrowserWindow({
         width: 1600,
@@ -327,6 +466,20 @@ function createWindow() {
     mainWindow.webContents.on('render-process-gone', (_event, details) => {
         console.error('[窗口] 渲染进程退出:', details);
     });
+    // 菜单精简后不再有系统默认项，这里补齐常用快捷键
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown' || input.alt) return;
+        const hasCmdKey = process.platform === 'darwin' ? input.meta : input.control;
+        if (!hasCmdKey) return;
+        const key = (input.key || '').toLowerCase();
+        if (key === 'q') {
+            event.preventDefault();
+            app.quit();
+        } else if (key === 'w') {
+            event.preventDefault();
+            mainWindow.close();
+        }
+    });
     if (process.env.NODE_ENV === 'development') {
         mainWindow.loadURL('http://localhost:8080');
         mainWindow.webContents.openDevTools();
@@ -340,26 +493,7 @@ app.whenReady().then(() => {
         app.dock.setIcon(appIconPath);
     }
     createWindow();
-    const menu = Menu.getApplicationMenu() || new Menu();
-    if (process.platform === 'darwin' && menu.items[0]) {
-        menu.items[0].label = appName;
-    }
-    menu.append(new MenuItem({
-        label: '诊断',
-        submenu: [
-            {
-                label: '打开日志文件夹',
-                accelerator: 'CmdOrCtrl+Alt+L',
-                click: async () => {
-                    mkdirSync(logsDir, { recursive: true });
-                    const error = await shell.openPath(logsDir);
-                    if (error) console.error('[日志] 打开目录失败:', error);
-                }
-            },
-            { label: '开发者工具', accelerator: 'CmdOrCtrl+Alt+I', role: 'toggleDevTools' }
-        ]
-    }));
-    Menu.setApplicationMenu(menu);
+    buildAppMenu();
 });
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();

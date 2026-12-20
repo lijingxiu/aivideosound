@@ -11,7 +11,7 @@
             <span>视频翻译</span>
             <AppIcon
               name="arrow-down"
-              :size="12"
+              :size="14"
               :class="{ 'nav-group__arrow--collapsed': !expanded.scenarios }"
               class="nav-group__arrow"
             />
@@ -21,7 +21,7 @@
               v-for="item in scenarioMenus"
               :key="item.key"
               class="nav-item"
-              :class="{ 'nav-item--active': activeMenu === item.key }"
+              :class="{ 'nav-item--active': activeMenu === item.key && !isFooterRoute }"
               @click="selectMenu(item)"
             >
               <AppIcon :name="item.icon" :size="16" />
@@ -45,7 +45,7 @@
               v-for="item in toolMenus"
               :key="item.key"
               class="nav-item"
-              :class="{ 'nav-item--active': activeMenu === item.key }"
+              :class="{ 'nav-item--active': activeMenu === item.key && !isFooterRoute }"
               @click="selectMenu(item)"
             >
               <AppIcon :name="item.icon" :size="16" />
@@ -56,7 +56,7 @@
       </nav>
 
       <div class="sidebar__footer">
-        <a v-for="item in footerLinks" :key="item.key" href="#" class="footer-link">
+        <a v-for="item in footerLinks" :key="item.key" href="#" class="footer-link" :class="{ 'footer-link--active': isFooterActive(item) }" @click.prevent="selectFooter(item)">
           <AppIcon :name="item.icon" :size="16" />
           {{ item.label }}
         </a>
@@ -107,7 +107,7 @@ export default {
       ],
       footerLinks: [
         { key: 'profile', label: '个人中心', icon: 'user' },
-        { key: 'promote', label: '推广赚钱', icon: 'gift' },
+        { key: 'settings', label: '系统设置', icon: 'settings' },
         { key: 'contact', label: '联系我们', icon: 'contact' }
       ],
       menuRoutes: {
@@ -121,14 +121,23 @@ export default {
     }
   },
   computed: {
+    isFooterRoute() {
+      return ['user-center', 'contact-us', 'system-settings'].includes(this.$route.name)
+    },
     pageTitle() {
       const all = [...this.scenarioMenus, ...this.toolMenus]
+      if (this.$route.name === 'user-center') return '个人中心'
+      if (this.$route.name === 'contact-us') return '联系我们'
+      if (this.$route.name === 'system-settings') return '系统设置'
       return all.find(m => m.key === this.activeMenu)?.label || '视频译制'
     },
     userPoints() {
       return this.$store.state.user?.points ?? 0
     },
     headerSubtitle() {
+      if (this.$route.name === 'user-center') return '管理账号资料、积分余额与 API 密钥'
+      if (this.$route.name === 'contact-us') return '扫码联系官方客服，查看常见问题'
+      if (this.$route.name === 'system-settings') return '查看软件版本信息与服务协议'
       if (['subtitle-translate', 'subtitle-translate-create'].includes(this.$route.name)) return '提取视频字幕并自动翻译，生成字幕文件'
       if (this.$route.name === 'subtitle-erase') return '去除视频中的字幕与水印，生成无字幕视频'
       if (['video-audio-remove', 'video-audio-remove-create'].includes(this.$route.name)) return '一键去除视频中的背景音和音效'
@@ -138,7 +147,10 @@ export default {
       return ![
         'subtitle-translate',
         'subtitle-erase',
-        'video-audio-remove'
+        'video-audio-remove',
+        'user-center',
+        'contact-us',
+        'system-settings'
       ].includes(this.$route.name)
     }
   },
@@ -164,6 +176,26 @@ export default {
       }
       const matched = routeToMenu[this.$route.name]
       if (matched) this.activeMenu = matched
+    },
+    isFooterActive(item) {
+      return (item.key === 'profile' && this.$route.name === 'user-center') ||
+        (item.key === 'contact' && this.$route.name === 'contact-us') ||
+        (item.key === 'settings' && this.$route.name === 'system-settings')
+    },
+    selectFooter(item) {
+      if (item.key === 'profile') {
+        this.$router.push({ name: 'user-center' })
+        return
+      }
+      if (item.key === 'contact') {
+        this.$router.push({ name: 'contact-us' })
+        return
+      }
+      if (item.key === 'settings') {
+        this.$router.push({ name: 'system-settings' })
+        return
+      }
+      this.$message && this.$message.info('功能开发中，敬请期待')
     },
     selectMenu(item) {
       const routeName = this.menuRoutes[item.key]
@@ -194,12 +226,12 @@ $border: #eee;
 }
 
 .sidebar {
-  width: 220px;
+  width: 224px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: $sidebar-bg;
-  border-right: 1px solid $border;
+  background: linear-gradient(180deg, #fcfcfd 0%, #f7f8fa 100%);
+  border-right: 1px solid #f0f1f3;
 
   &__header {
     padding: 20px 16px;
@@ -209,38 +241,48 @@ $border: #eee;
   &__nav {
     flex: 1;
     overflow-y: auto;
-    padding: 12px 0;
+    padding: 12px 0 8px;
   }
 
   &__footer {
-    padding: 16px;
+    padding: 12px 10px;
     border-top: 1px solid $border;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
 }
 
 .nav-group {
-  margin-bottom: 4px;
+  & + & {
+    margin-top: 10px;
+  }
 
   &__title {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     width: 100%;
-    padding: 10px 16px;
-    font-size: 13px;
-    color: #999;
+    padding: 14px 18px 8px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+    letter-spacing: 0.01em;
+    color: #7c828b;
+    background: transparent;
+    border: none;
     cursor: pointer;
+    transition: color 0.18s ease;
 
     &:hover {
-      color: #666;
+      color: #575d66;
     }
   }
 
   &__arrow {
-    transition: transform 0.2s;
+    color: #bcc1c8;
+    transition: transform 0.2s ease, color 0.18s ease;
 
     &--collapsed {
       transform: rotate(-90deg);
@@ -248,44 +290,86 @@ $border: #eee;
   }
 
   &__list {
-    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 10px;
   }
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 6px;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
   font-size: 14px;
-  color: #333;
+  line-height: 20px;
+  color: #454a52;
   cursor: pointer;
-  transition: all 0.15s;
+  user-select: none;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+
+  :deep(.app-icon) {
+    color: #9aa0a8;
+    transition: color 0.18s ease;
+  }
 
   &:hover {
-    background: #f0f0f0;
+    background: rgba(17, 24, 39, 0.045);
+    color: #1f2328;
+
+    :deep(.app-icon) {
+      color: #6b7280;
+    }
   }
 
   &--active {
-    background: #fff3e6;
+    background: linear-gradient(90deg, rgba(255, 122, 0, 0.14) 0%, rgba(255, 122, 0, 0.06) 100%);
     color: $primary;
     font-weight: 500;
+    box-shadow: inset 2px 0 0 0 $primary;
+
+    :deep(.app-icon) {
+      color: $primary;
+    }
   }
 }
 
 .footer-link {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 4px;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
   font-size: 13px;
-  color: #666;
-  border-radius: 4px;
+  line-height: 18px;
+  color: #71767e;
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease;
+
+  :deep(.app-icon) {
+    color: #a3a8b0;
+    transition: color 0.18s ease;
+  }
 
   &:hover {
+    color: #2f333a;
+    background: rgba(17, 24, 39, 0.045);
+
+    :deep(.app-icon) {
+      color: #6b7280;
+    }
+  }
+
+  &--active {
     color: $primary;
-    background: #f5f5f5;
+    font-weight: 500;
+    background: linear-gradient(90deg, rgba(255, 122, 0, 0.14) 0%, rgba(255, 122, 0, 0.06) 100%);
+
+    :deep(.app-icon) {
+      color: $primary;
+    }
   }
 }
 
