@@ -36,6 +36,16 @@ button {
   background: none;
 }
 
+// Chromium 默认不允许选中 button 等控件内的文字，导致界面上的文案无法复制，
+// 这里统一放开选择能力，便于在窗口内选中并复制内容。
+button,
+a,
+button *,
+a * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 // Element UI theme overrides
 .el-button--primary {
   background-color: #ed6200;

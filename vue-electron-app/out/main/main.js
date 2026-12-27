@@ -19,9 +19,22 @@ console.log('[启动] 诊断信息:', {
     resourcesPath: process.resourcesPath,
     logPath
 });
-const { existsSync, mkdirSync, readFileSync, writeFileSync, copyFile, unlink, rmSync, statSync, createReadStream, chmodSync } = require('fs');
-const { spawn } = require('child_process');
+const { existsSync, mkdirSync, readFileSync, writeFileSync, copyFile, unlink, rmSync, statSync, readdirSync, createReadStream, createWriteStream, chmodSync } = require('fs');
+const { spawn, execFileSync } = require('child_process');
 const ffmpegStaticPath = require('ffmpeg-static');
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+    app.quit();
+} else {
+    app.on('second-instance', () => {
+        const mainWindow = BrowserWindow.getAllWindows()[0];
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+        }
+    });
+}
 
 // 打包/拷贝过程中 ffmpeg 的执行位可能丢失（表现为 spawn EACCES），启动时自愈一次。
 function ensureExecutable(filePath) {
@@ -36,6 +49,14 @@ function ensureExecutable(filePath) {
 }
 
 function resolveFfmpegPath() {
+    // ffmpeg-static 的二进制是按“执行 npm install 的机器”下载的，在 macOS 上打
+    // Windows 包时 node_modules 里只有 mach-o 版本，Windows 无法执行。因此 Windows
+    // 安装包里改用 extraResources 携带的 win32 版 ffmpeg.exe（见 package.json -> build.win）。
+    if (process.platform === 'win32' && app.isPackaged) {
+        const packagedFfmpeg = join(process.resourcesPath, 'ffmpeg', 'ffmpeg.exe');
+        if (existsSync(packagedFfmpeg)) return packagedFfmpeg;
+        throw new Error(`Windows 安装包缺少 ffmpeg.exe，请检查打包流程: ${packagedFfmpeg}`);
+    }
     if (!ffmpegStaticPath) throw new Error(`未找到 FFmpeg 可执行文件: ${process.platform}/${process.arch}`);
     const candidates = [
         String(ffmpegStaticPath).replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
@@ -421,6 +442,264 @@ ipcMain.handle('wechat-frame-watch', (event, enable) => {
     return true;
 });
 
+// ============ 应用更新（检查 → 下载 → 启动安装器） ============
+// 简单流程：服务端返回下载地址与安装方式 → 主进程下载安装包到本地 → 校验大小 → 安装并重启。
+// mac：挂载 .dmg 后退出旧应用，自动替换 /Applications 中的 .app 并启动新版本。
+// win：NSIS 安装器静默安装（installMode = silent），装完自动拉起新版本并退出当前进程。
+const updateDir = () => join(app.getPath('userData'), 'updates');
+
+function sanitizeFileName(name, fallback) {
+    const value = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
+    return value || fallback;
+}
+
+// 安装方式由服务端下发（installMode），缺省按平台兜底
+function resolveInstallMode(requested) {
+    const value = String(requested || '').trim().toLowerCase();
+    if (value === 'silent' || value === 'open') return value;
+    return process.platform === 'win32' ? 'silent' : 'open';
+}
+
+// 静默升级参数：
+//   /S           NSIS 静默模式，不弹任何界面
+//   --updated    标记为升级：保留用户数据，安装器会等待并关闭仍在运行的旧进程
+//   --force-run  安装完成后自动启动新版本（assisted 安装器仅在静默 + 该参数时自动拉起）
+let windowsSilentInstallerLaunched = false;
+
+function launchWindowsSilentInstaller(installerPath) {
+    if (windowsSilentInstallerLaunched) return Promise.resolve();
+    windowsSilentInstallerLaunched = true;
+    return new Promise((resolve, reject) => {
+        const child = spawn(installerPath, ['/S', '--updated', '--force-run'], {
+            detached: true,
+            stdio: 'ignore'
+        });
+        child.once('error', error => {
+            windowsSilentInstallerLaunched = false;
+            reject(error);
+        });
+        child.once('spawn', () => {
+            child.unref();
+            console.log('[更新] 已启动 Windows 静默安装器:', installerPath);
+            resolve();
+        });
+    });
+}
+
+function sendUpdateProgress(sender, payload) {
+    if (!sender || sender.isDestroyed()) return;
+    sender.send('app-update-progress', payload);
+}
+
+// 只允许 https，开发调试时放行本机 http
+function isTrustedUpdateUrl(value) {
+    try {
+        const url = new URL(String(value));
+        if (url.protocol === 'https:') return true;
+        return url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+    } catch {
+        return false;
+    }
+}
+
+const MAC_REPLACE_SCRIPT = [
+    '#!/bin/sh',
+    'OLD_PID="$1"',
+    'NEW_APP="$2"',
+    'TARGET_APP="$3"',
+    'MOUNT_POINT="$4"',
+    'LOG_FILE="$5"',
+    'echo "[$(date)] 等待旧版本退出 old_pid=$OLD_PID target=$TARGET_APP" >> "$LOG_FILE"',
+    'i=0',
+    'while kill -0 "$OLD_PID" 2>/dev/null; do',
+    '  i=$((i + 1))',
+    '  if [ "$i" -ge 100 ]; then break; fi',
+    '  sleep 0.2',
+    'done',
+    'sleep 0.5',
+    'BACKUP="${TARGET_APP}.old.$$"',
+    'MOVE_OK=1',
+    'if [ -d "$TARGET_APP" ] && ! mv "$TARGET_APP" "$BACKUP" 2>>"$LOG_FILE"; then',
+    '  MOVE_OK=0',
+    'fi',
+    'if [ "$MOVE_OK" = "1" ] && [ -d "$NEW_APP" ]; then',
+    '  ditto "$NEW_APP" "$TARGET_APP" 2>>"$LOG_FILE" || cp -R "$NEW_APP" "$TARGET_APP" 2>>"$LOG_FILE"',
+    'fi',
+    'if [ "$MOVE_OK" != "1" ] || [ ! -d "$TARGET_APP/Contents" ]; then',
+    '  echo "替换失败，恢复旧应用并打开挂载目录供手动安装" >> "$LOG_FILE"',
+    '  if [ -d "$BACKUP" ] && [ ! -d "$TARGET_APP" ]; then mv "$BACKUP" "$TARGET_APP" 2>>"$LOG_FILE"; fi',
+    '  /usr/bin/open "$MOUNT_POINT" >> "$LOG_FILE" 2>&1',
+    '  exit 1',
+    'fi',
+    'rm -rf "$BACKUP" 2>>"$LOG_FILE"',
+    'hdiutil detach "$MOUNT_POINT" -force -quiet 2>>"$LOG_FILE"',
+    'sleep 0.5',
+    '/usr/bin/open -n "$TARGET_APP" >> "$LOG_FILE" 2>&1',
+    'echo "[$(date)] 替换完成并启动新版本" >> "$LOG_FILE"',
+    ''
+].join('\n');
+
+function mountMacDmg(dmgPath) {
+    const existingVolumes = new Set(readdirSync('/Volumes'));
+    let output = '';
+    try {
+        output = execFileSync('/usr/bin/hdiutil', ['attach', '-nobrowse', '-noautoopen', dmgPath], {
+            encoding: 'utf8',
+            timeout: 30000
+        });
+    } catch (error) {
+        throw new Error(`无法挂载更新包：${error.message}`);
+    }
+    const match = output.match(/(\/Volumes\/.+)$/m);
+    if (match) return match[1].trim();
+    const added = readdirSync('/Volumes').find(name => !existingVolumes.has(name));
+    if (added) return join('/Volumes', added);
+    throw new Error('无法定位更新包挂载目录');
+}
+
+function findMacAppInVolume(mountPoint) {
+    const entries = readdirSync(mountPoint);
+    const direct = entries.find(name =>
+        /\.app$/i.test(name) && statSync(join(mountPoint, name)).isDirectory()
+    );
+    if (direct) return join(mountPoint, direct);
+    for (const name of entries) {
+        const sub = join(mountPoint, name);
+        try {
+            if (!statSync(sub).isDirectory()) continue;
+            const nested = readdirSync(sub).find(child =>
+                /\.app$/i.test(child) && statSync(join(sub, child)).isDirectory()
+            );
+            if (nested) return join(sub, nested);
+        } catch { /* ignore */ }
+    }
+    return '';
+}
+
+function resolveMacTargetAppPath() {
+    const match = String(process.execPath).match(/^(.+\.app)\/Contents\/MacOS\//);
+    if (match && existsSync(match[1])) return match[1];
+    return `/Applications/${appName}.app`;
+}
+
+function startMacReplaceAndRelaunch({ mountPoint, newAppPath, targetAppPath }) {
+    const dir = updateDir();
+    mkdirSync(dir, { recursive: true });
+    const scriptPath = join(dir, 'mac-replace.sh');
+    const logFile = join(dir, 'mac-replace.log');
+    writeFileSync(scriptPath, MAC_REPLACE_SCRIPT, { mode: 0o755 });
+    const child = spawn('/bin/sh', [
+        scriptPath,
+        String(process.pid),
+        newAppPath,
+        targetAppPath,
+        mountPoint,
+        logFile
+    ], { detached: true, stdio: 'ignore' });
+    child.unref();
+    console.log('[更新] 已安排 macOS 自动替换并重启:', { newAppPath, targetAppPath, mountPoint, logFile });
+}
+
+async function downloadAndInstall(event, payload) {
+    const { url, fileName, size, installMode } = payload || {};
+    if (!url) throw new Error('更新包地址为空');
+    if (!isTrustedUpdateUrl(url)) throw new Error('更新包地址不合法');
+
+    const dir = updateDir();
+    mkdirSync(dir, { recursive: true });
+    const fallbackName = process.platform === 'darwin' ? 'qianyin-update.dmg' : 'qianyin-update.exe';
+    const target = join(dir, sanitizeFileName(fileName, fallbackName));
+    const partFile = `${target}.part`;
+    const fsPromises = require('fs').promises;
+
+    let received = 0;
+    let fileStream = null;
+    try {
+        const response = await net.fetch(String(url), { redirect: 'follow' });
+        if (!response.ok) throw new Error(`更新包下载失败（${response.status}）`);
+        if (!response.body) throw new Error('更新包内容为空');
+
+        const total = Number(size) || Number(response.headers.get('content-length')) || 0;
+        fileStream = createWriteStream(partFile);
+        const reader = response.body.getReader();
+        let lastReport = 0;
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = Buffer.from(value);
+            received += chunk.length;
+            if (!fileStream.write(chunk)) {
+                await new Promise(resolve => fileStream.once('drain', resolve));
+            }
+            const now = Date.now();
+            if (now - lastReport > 200) {
+                lastReport = now;
+                sendUpdateProgress(event.sender, {
+                    received,
+                    total,
+                    percent: total > 0 ? Math.min(99, Math.round((received / total) * 100)) : 0
+                });
+            }
+        }
+        await new Promise(resolve => fileStream.end(resolve));
+        fileStream = null;
+
+        // 完整性校验：实际收到的字节数必须与预期大小完全一致（过大说明文件不匹配，过小说明下载被截断）
+        if (total > 0 && received !== total) throw new Error('更新包下载不完整，请重试');
+
+        await fsPromises.rm(target, { force: true }).catch(() => {});
+        await fsPromises.rename(partFile, target);
+        sendUpdateProgress(event.sender, { received, total: received, percent: 100 });
+        console.log('[更新] 下载完成:', target);
+
+        const mode = resolveInstallMode(installMode);
+        if (process.platform === 'darwin' && app.isPackaged) {
+            const mountPoint = mountMacDmg(target);
+            try {
+                const newAppPath = findMacAppInVolume(mountPoint);
+                if (!newAppPath) throw new Error('更新包中未找到应用程序');
+                const targetAppPath = resolveMacTargetAppPath();
+                startMacReplaceAndRelaunch({ mountPoint, newAppPath, targetAppPath });
+                // 给 IPC 回包留出时间后退出；独立脚本等待旧进程结束后替换并启动新版本
+                setTimeout(() => app.quit(), 800);
+                return { installed: true, mode, restarting: true };
+            } catch (error) {
+                try { execFileSync('/usr/bin/hdiutil', ['detach', mountPoint, '-quiet']); } catch { /* ignore */ }
+                throw error;
+            }
+        }
+
+        if (mode === 'silent' && process.platform === 'win32') {
+            await launchWindowsSilentInstaller(target);
+            // 给 IPC 回包留出时间后退出；安装器会接管进程关闭与文件替换，装完自动拉起新版本
+            setTimeout(() => app.quit(), 800);
+            return { installed: true, mode };
+        }
+
+        const openError = await shell.openPath(target);
+        if (openError) throw new Error(`无法打开安装包：${openError}`);
+        return { installed: true, mode };
+    } catch (error) {
+        if (fileStream) {
+            try { fileStream.destroy(); } catch { /* ignore */ }
+        }
+        await fsPromises.rm(partFile, { force: true }).catch(() => {});
+        console.error('[更新] 下载安装失败:', { url, error });
+        throw error;
+    }
+}
+
+ipcMain.handle('app-get-update-runtime', () => ({
+    version: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged,
+    locale: app.getLocale()
+}));
+
+ipcMain.handle('app-download-and-install', (event, payload) => downloadAndInstall(event, payload));
+
 // 应用菜单只保留一个「偏好设置」，其中仅提供「检查更新」
 function buildAppMenu() {
     // Electron 就绪时会用默认进程名覆盖之前设置的 app.name，这里重新设置，
@@ -434,10 +713,24 @@ function buildAppMenu() {
                     label: '检查更新',
                     click: () => {
                         BrowserWindow.getAllWindows().forEach(win => {
-                            if (!win.isDestroyed()) win.webContents.send('app-check-update');
+                            if (!win.isDestroyed()) win.webContents.send('app-check-update', { manual: true, source: 'menu' });
                         });
                     }
                 }
+            ]
+        },
+        {
+            label: '编辑',
+            submenu: [
+                { role: 'undo' },
+                { role: 'redo' },
+                { type: 'separator' },
+                { role: 'cut' },
+                { role: 'copy' },
+                { role: 'paste' },
+                { role: 'pasteAndMatchStyle' },
+                { role: 'delete' },
+                { role: 'selectAll' }
             ]
         }
     ];
@@ -464,6 +757,25 @@ function createWindow() {
     });
     mainWindow.setTitle(appName);
 
+    // 右键上下文菜单：剪切/复制/粘贴/全选，使窗口内容支持复制
+    const contextMenu = Menu.buildFromTemplate([
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        { role: 'reload' },
+        {
+            label: '开发者工具',
+            accelerator: process.platform === 'darwin' ? 'Alt+Command+I' : 'F12',
+            click: () => mainWindow.webContents.toggleDevTools()
+        }
+    ]);
+    mainWindow.webContents.on('context-menu', (event) => {
+        event.preventDefault();
+        contextMenu.popup({ window: mainWindow });
+    });
+
     mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
         console.error('[窗口] 预加载脚本失败:', { preloadPath, error });
     });
@@ -472,6 +784,12 @@ function createWindow() {
     });
     mainWindow.webContents.on('render-process-gone', (_event, details) => {
         console.error('[窗口] 渲染进程退出:', details);
+    });
+    mainWindow.webContents.once('did-finish-load', () => {
+        // 启动后静默检查一次更新，避免和页面加载抢带宽
+        setTimeout(() => {
+            mainWindow.webContents.send('app-check-update', { manual: false, source: 'startup' });
+        }, 5000);
     });
     // 菜单精简后不再有系统默认项，这里补齐常用快捷键
     mainWindow.webContents.on('before-input-event', (event, input) => {
@@ -495,19 +813,21 @@ function createWindow() {
     }
 }
 
-app.whenReady().then(() => {
-    if (process.platform === 'darwin' && app.dock) {
-        app.dock.setIcon(appIconPath);
-    }
-    createWindow();
-    buildAppMenu();
-});
-app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
-});
-app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-});
+if (hasSingleInstanceLock) {
+    app.whenReady().then(() => {
+        if (process.platform === 'darwin' && app.dock) {
+            app.dock.setIcon(appIconPath);
+        }
+        createWindow();
+        buildAppMenu();
+    });
+    app.on('window-all-closed', () => {
+        if (process.platform !== 'darwin') app.quit();
+    });
+    app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+}
 
 ipcMain.handle('get-app-version', () => app.getVersion());
 ipcMain.handle('get-video-codec', async (_event, filePath) => {
@@ -670,6 +990,14 @@ ipcMain.handle('open-subtitle-files', (_event, filePaths) => {
     const paths = Array.isArray(filePaths) ? filePaths.filter(filePath => filePath && existsSync(filePath)) : [];
     paths.forEach(filePath => shell.showItemInFolder(filePath));
     return paths;
+});
+
+// 用系统默认浏览器打开外部链接（公告/教程/API 文档跳转）
+ipcMain.handle('open-external', async (_event, url) => {
+    const target = typeof url === 'string' ? url.trim() : '';
+    if (!/^https?:\/\//i.test(target)) throw new Error('链接地址不合法');
+    await shell.openExternal(target);
+    return true;
 });
 
 ipcMain.handle('read-temp-file', (_event, filePath) => {

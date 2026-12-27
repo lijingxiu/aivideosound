@@ -3,6 +3,13 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
     getVersion: () => ipcRenderer.invoke('get-app-version'),
+    getUpdateRuntime: () => ipcRenderer.invoke('app-get-update-runtime'),
+    downloadAndInstall: (data) => ipcRenderer.invoke('app-download-and-install', data),
+    onUpdateProgress: (callback) => {
+        const listener = (_event, payload) => callback(payload)
+        ipcRenderer.on('app-update-progress', listener)
+        return () => ipcRenderer.removeListener('app-update-progress', listener)
+    },
     getVideoCodec: (filePath) => ipcRenderer.invoke('get-video-codec', filePath),
     minimize: () => ipcRenderer.send('window-minimize'),
     maximize: () => ipcRenderer.send('window-maximize'),
@@ -30,7 +37,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         return () => ipcRenderer.removeListener('wechat-frame-state', listener)
     },
     onCheckUpdate: (callback) => {
-        const listener = () => callback()
+        const listener = (_event, payload) => callback(payload || { manual: true })
         ipcRenderer.on('app-check-update', listener)
         return () => ipcRenderer.removeListener('app-check-update', listener)
     },
@@ -42,6 +49,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getFontsDir: () => ipcRenderer.invoke('get-fonts-dir'),
     openExportFolder: (projectId) => ipcRenderer.invoke('open-export-folder', projectId),
     checkExportedVideo: (data) => ipcRenderer.invoke('check-exported-video', data),
+    openExternal: (url) => ipcRenderer.invoke('open-external', url),
     exportBurnVideo: (data, onDownloaded) => {
         const listener = (_event, taskId) => {
             if (String(taskId) === String(data.taskId)) {

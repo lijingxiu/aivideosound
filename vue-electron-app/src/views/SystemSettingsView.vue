@@ -98,20 +98,29 @@
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import AgreementDialog from '@/components/user/AgreementDialog.vue'
+import { checkForUpdate, getCurrentVersion } from '@/utils/updater'
 import { USER_AGREEMENT_HTML, PRIVACY_POLICY_HTML } from '@/components/user/legalContent'
-
-const APP_VERSION = 'V1.4'
 
 export default {
   name: 'SystemSettingsView',
   components: { AppLayout, AppIcon, AgreementDialog },
   data() {
     return {
-      appVersion: APP_VERSION,
+      appVersion: 'V1.4',
       userDocVisible: false,
       privacyDocVisible: false,
+      checkingUpdate: false,
       USER_AGREEMENT_HTML,
       PRIVACY_POLICY_HTML
+    }
+  },
+  async mounted() {
+    // 从主进程读取真实版本号，作为设置页与更新检查的唯一数据源
+    try {
+      const version = await getCurrentVersion()
+      if (version) this.appVersion = `V${version}`
+    } catch {
+      // 保持默认占位，不影响页面展示
     }
   },
   computed: {
@@ -129,8 +138,16 @@ export default {
     }
   },
   methods: {
-    checkUpdate() {
-      this.$message.info('检查新版本功能开发中，敬请期待')
+    async checkUpdate() {
+      if (this.checkingUpdate) return
+      this.checkingUpdate = true
+      try {
+        await checkForUpdate({ manual: true })
+      } catch {
+        // checkForUpdate 内部已做提示，此处只兜底
+      } finally {
+        this.checkingUpdate = false
+      }
     },
     openDoc(type) {
       if (type === 'user') {

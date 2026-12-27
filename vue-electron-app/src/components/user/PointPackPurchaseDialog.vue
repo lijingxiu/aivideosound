@@ -72,7 +72,18 @@
             </div>
 
             <div class="qr-panel">
-              <img v-if="qrDataUrl" class="qr-image" :src="qrDataUrl" :alt="`${channelLabel}支付二维码`" />
+              <div v-if="alipayFrameUrl" class="alipay-viewport">
+                <iframe
+                  :key="orderSeq"
+                  class="alipay-frame"
+                  :style="alipayFrameStyle"
+                  :src="alipayFrameUrl"
+                  title="支付宝支付二维码"
+                  sandbox="allow-forms allow-scripts allow-same-origin"
+                  referrerpolicy="no-referrer"
+                ></iframe>
+              </div>
+              <img v-else-if="qrDataUrl" class="qr-image" :src="qrDataUrl" :alt="`${channelLabel}支付二维码`" />
               <div v-else-if="payState === 'failed'" class="qr-state qr-state--error">
                 <span>二维码获取失败</span>
                 <button type="button" class="qr-retry" @click="createOrder">重新获取</button>
@@ -83,7 +94,7 @@
               </div>
             </div>
 
-            <button v-if="qrDataUrl" type="button" class="qr-refresh" @click="createOrder">刷新二维码</button>
+            <button v-if="hasPaymentCode" type="button" class="qr-refresh" @click="createOrder">刷新二维码</button>
           </div>
 
           <div class="pay-right">
@@ -95,7 +106,7 @@
               已选 {{ selectedPack.name }}，请使用{{ channelLabel }}扫描左侧二维码完成支付
             </p>
 
-            <div v-if="payState === 'failed' && qrDataUrl" class="pay-failed">
+            <div v-if="payState === 'failed' && hasPaymentCode" class="pay-failed">
               <span>订单已过期，请刷新二维码后重新支付</span>
               <el-button size="mini" class="pay-failed__btn" @click="createOrder">刷新二维码</el-button>
             </div>
@@ -169,6 +180,7 @@ export default {
         { value: 'wx', label: '微信支付', logo: '微' }
       ],
       qrDataUrl: '',
+      alipayFrameUrl: '',
       orderUuid: '',
       payState: 'idle',
       polling: false,
@@ -180,6 +192,28 @@ export default {
   computed: {
     selectedPack() {
       return this.products.find(pack => pack.id === this.selectedId) || null
+    },
+    hasPaymentCode() {
+      return Boolean(this.alipayFrameUrl || this.qrDataUrl)
+    },
+    alipayFrameStyle() {
+      // 支付宝页面内容跨域，按签名参数中的原始码宽缩放整个 iframe。
+      let codeWidth = 100
+      try {
+        const gateway = new URL(this.alipayFrameUrl)
+        const bizContent = JSON.parse(gateway.searchParams.get('biz_content') || '{}')
+        const configuredWidth = Number(bizContent.qrcode_width)
+        if (Number(bizContent.qr_pay_mode) === 4 && configuredWidth > 0 && Number.isFinite(configuredWidth)) {
+          codeWidth = configuredWidth
+        }
+      } catch (error) {
+        // 未提供自定义码宽时，按支付宝当前默认的 100px 二维码展示。
+      }
+      return {
+        width: `${codeWidth}px`,
+        height: `${codeWidth}px`,
+        transform: `scale(${240 / codeWidth})`
+      }
     },
     channelLabel() {
       return this.payChannel === 'ali' ? '支付宝' : '微信'
@@ -194,6 +228,8 @@ export default {
         this.reset()
         this.loadProducts()
       } else {
+        this.orderSeq += 1
+        this.alipayFrameUrl = ''
         this.stopPolling()
       }
     }
@@ -214,6 +250,7 @@ export default {
       this.selectedId = null
       this.payChannel = 'ali'
       this.qrDataUrl = ''
+      this.alipayFrameUrl = ''
       this.orderUuid = ''
       this.payState = 'idle'
       this.orderSeq += 1
@@ -239,7 +276,7 @@ export default {
     },
     selectPack(pack) {
       if (this.payState === 'success') return
-      if (this.selectedId === pack.id && this.qrDataUrl) return
+      if (this.selectedId === pack.id && this.hasPaymentCode) return
       this.selectedId = pack.id
       if (this.products.length) this.createOrder()
     },
@@ -254,6 +291,7 @@ export default {
       const seq = ++this.orderSeq
       this.stopPolling()
       this.qrDataUrl = ''
+      this.alipayFrameUrl = ''
       this.orderUuid = ''
       this.payState = 'idle'
       try {
@@ -263,22 +301,25 @@ export default {
         if (seq !== this.orderSeq) return
         const result = getBizData(response)
         const payContent = orderChannel === 'ali'
-          ? this.buildAlipayPayUrl(result.payParams)
+          ? this.buildAlipayFrameUrl(result.payParams)
           : result.payCodeUrl
         if (!payContent) {
           this.payState = 'failed'
           return
         }
-        let qrDataUrl = await QRCode.toDataURL(String(payContent), {
-          margin: 2,
-          // 二维码展示尺寸较大，生成更高分辨率的图片保证清晰
-          width: 1024,
-          errorCorrectionLevel: 'H',
-          color: { dark: '#1f2329', light: '#ffffff' }
-        })
-        qrDataUrl = await this.addPaymentLogo(qrDataUrl, orderChannel)
-        if (seq !== this.orderSeq) return
-        this.qrDataUrl = qrDataUrl
+        if (orderChannel === 'ali') {
+          this.alipayFrameUrl = payContent
+        } else {
+          let qrDataUrl = await QRCode.toDataURL(String(payContent), {
+            margin: 2,
+            width: 1024,
+            errorCorrectionLevel: 'H',
+            color: { dark: '#1f2329', light: '#ffffff' }
+          })
+          qrDataUrl = await this.addPaymentLogo(qrDataUrl, orderChannel)
+          if (seq !== this.orderSeq) return
+          this.qrDataUrl = qrDataUrl
+        }
         this.orderUuid = result?.orderUuid || ''
         this.payState = 'paying'
         if (this.orderUuid) this.startPolling()
@@ -287,7 +328,7 @@ export default {
         this.payState = 'failed'
       }
     },
-    buildAlipayPayUrl(payParams) {
+    buildAlipayFrameUrl(payParams) {
       if (typeof payParams !== 'string' || !payParams.trim()) return ''
       const html = new DOMParser().parseFromString(payParams, 'text/html')
       const form = html.querySelector('form[name="punchout_form"]')
@@ -305,7 +346,7 @@ export default {
       }
       if (!fields.get('biz_content')) return ''
 
-      // Preserve the signed gateway query parameters and include the signed form body in the QR payload.
+      // 后端需在签名前设置 qr_pay_mode=4、qrcode_width=240，原样保留已签名参数供 iframe 请求。
       gateway.hash = ''
       return `${gateway.href}&${fields.toString()}`
     },
@@ -394,8 +435,10 @@ export default {
         this.stopPolling()
         return
       }
+      const seq = this.orderSeq
       try {
         const response = await fetchPointPackOrder(this.orderUuid)
+        if (seq !== this.orderSeq || !this.visible) return
         const result = getBizData(response)
         const state = Number(result.state)
         if (state === 1) {
@@ -412,7 +455,7 @@ export default {
       } catch (error) {
         // 轮询失败不打断流程，继续等待下一轮
       }
-      if (this.polling && this.visible) {
+      if (seq === this.orderSeq && this.polling && this.visible) {
         this.pollTimer = setTimeout(this.checkOrder, POLL_INTERVAL)
       }
     },
@@ -681,6 +724,27 @@ $border: #eef0f3;
   width: 240px;
   height: 240px;
   display: block;
+}
+
+.alipay-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 240px;
+  height: 240px;
+  overflow: hidden;
+}
+
+.alipay-frame {
+  display: block;
+  flex: none;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  transform-origin: center;
 }
 
 .qr-state {

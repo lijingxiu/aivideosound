@@ -131,11 +131,12 @@ function handleError(error, url) {
   toastError(error.message)
 }
 
+// silent: 不弹统一错误提示，由调用方自行处理（如启动时的静默检查更新）
 async function request(url, options = {}) {
-  const { headers, ...rest } = options
+  const { headers, silent = false, baseUrl = API_BASE_URL, ...rest } = options
   let response
   try {
-    response = await fetch(`${API_BASE_URL}${url}`, {
+    response = await fetch(`${baseUrl}${url}`, {
       ...rest,
       headers: {
         'Content-Type': 'application/json',
@@ -145,7 +146,7 @@ async function request(url, options = {}) {
   } catch (networkError) {
     const error = new ApiError('网络异常，请检查网络后重试', undefined, 0)
     error.messageShown = true
-    toastError(error.message)
+    if (!silent) toastError(error.message)
     throw error
   }
 
@@ -173,7 +174,8 @@ async function request(url, options = {}) {
     response.status,
     body?.data
   )
-  handleError(error, url)
+  if (silent) error.messageShown = true
+  else handleError(error, url)
   throw error
 }
 

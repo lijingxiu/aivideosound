@@ -7,7 +7,8 @@
         :src="video.objectUrl"
         class="video-preview__video"
         @loadedmetadata="onLoaded"
-        @loadeddata="updateVideoRect"
+        @loadeddata="onLoadedData"
+        @seeked="onSeeked"
         @timeupdate="onTimeUpdate"
       />
       <div v-else class="video-preview__empty">暂无预览</div>
@@ -17,7 +18,8 @@
           <SubtitleSelectBox :value="item" :label="`${selectLabel} ${index + 1}`" :removable="regions !== null" @activate="$emit('update:selected-region-index', index)" @remove="$emit('remove-region', index)" @input="updateRegion(index, $event)" />
         </div>
       </template>
-      <div v-if="subtitlePreview && videoRect" class="video-preview__subtitle-layer" :style="subtitleLayerStyle">
+      <!-- JASSUB 尚未就绪或不可用时，保留旧的 CSS 预览作为兜底 -->
+      <div v-if="subtitlePreview && videoRect && !assSubtitleReady" class="video-preview__subtitle-layer" :style="subtitleLayerStyle">
         <span class="video-preview__subtitle" :style="subtitleTextStyle">{{ subtitlePreview.text }}</span>
       </div>
     </div>
@@ -37,8 +39,10 @@
 </template>
 
 <script>
+import JASSUB from 'jassub'
 import SubtitleSelectBox from './SubtitleSelectBox.vue'
 import { formatDuration } from '@/utils/videoValidator'
+import { buildPreviewAss, PREVIEW_PLAY_RES_Y } from '@/utils/assPreview'
 
 export default {
   name: 'VideoPreview',
@@ -61,7 +65,8 @@ export default {
       playing: false,
       currentTime: 0,
       duration: 0,
-      videoRect: null
+      videoRect: null,
+      assSubtitleReady: false
     }
   },
   computed: {
@@ -129,17 +134,210 @@ export default {
       this.currentTime = 0
       this.duration = this.video?.duration || 0
       this.videoRect = null
+      this.assSubtitleReady = false
+      this.disposeAssRenderer()
       this.$nextTick(this.updateVideoRect)
+    },
+    subtitlePreview: {
+      deep: true,
+      handler() {
+        this.scheduleAssSubtitle()
+      }
     }
+  },
+  created() {
+    // 这些字段不参与响应式，避免 Vue 深度观察 JASSUB 实例/字体缓存。
+    this._assRenderer = null
+    this._assUpdateTimer = null
+    this._assToken = 0
+    this._assLoadedFontKey = ''
+    this._assLoadedFonts = null
+    this._previewFontCache = new Map()
   },
   mounted() {
     window.addEventListener('resize', this.updateVideoRect)
+    if (this.$refs.videoRef?.readyState >= 1) {
+      this.updateVideoRect()
+      this.scheduleAssSubtitle(0)
+    }
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.updateVideoRect)
+    if (this._assUpdateTimer) clearTimeout(this._assUpdateTimer)
+    this.disposeAssRenderer()
   },
   methods: {
     formatDuration,
+    scheduleAssSubtitle(delay = 60) {
+      if (this._assUpdateTimer) clearTimeout(this._assUpdateTimer)
+      if (!this.subtitlePreview?.text) {
+        this.disposeAssRenderer()
+        return
+      }
+      this._assUpdateTimer = setTimeout(() => {
+        this._assUpdateTimer = null
+        this.applyAssSubtitle()
+      }, delay)
+    },
+    buildPreviewPlayRes() {
+      const video = this.$refs.videoRef
+      const ratio = video?.videoWidth && video?.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9
+      return {
+        x: Math.max(1, Math.round(PREVIEW_PLAY_RES_Y * ratio)),
+        y: PREVIEW_PLAY_RES_Y
+      }
+    },
+    fontFileBases(settings) {
+      const bases = []
+      // 优先使用接口 font.url 的文件名，能覆盖 -Regular / 特殊下划线命名等本地字体文件。
+      const urlName = String(settings?.fontUrl || '').split('/').pop().split(/[?#]/)[0]
+      if (urlName) {
+        bases.push(urlName.replace(/\.(ttf|otf|woff2?|eot|ttc)$/i, ''))
+      }
+      const key = String(settings?.font || '').trim()
+      if (key) {
+        bases.push(
+          key.replace(/\s+/g, ''),
+          key.replace(/\s+/g, '_'),
+          key,
+          key.replace(/\s+/g, '-')
+        )
+      }
+      return [...new Set(bases.filter(Boolean))]
+    },
+    assetUrl(path) {
+      const base = new URL(process.env.BASE_URL || './', document.baseURI)
+      return new URL(path.split('/').map(encodeURIComponent).join('/'), base).href
+    },
+    async fetchPreviewFont(fileBase) {
+      if (this._previewFontCache.has(fileBase)) return this._previewFontCache.get(fileBase)
+      const task = (async () => {
+        for (const extension of ['ttf', 'otf', 'woff2', 'woff']) {
+          try {
+            const response = await fetch(this.assetUrl(`fonts/${fileBase}.${extension}`))
+            if (!response.ok) continue
+            const bytes = new Uint8Array(await response.arrayBuffer())
+            const signature = bytes.length >= 4
+              ? String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])
+              : ''
+            // devServer 的 history fallback 会把不存在的文件返回成 index.html，用字体签名过滤掉。
+            if (signature === 'OTTO' || signature === 'true' || signature === 'ttcf' ||
+              signature === 'wOFF' || signature === 'wOF2' ||
+              signature === '\u0000\u0001\u0000\u0000') {
+              return bytes
+            }
+          } catch (error) {
+            // 文件不存在时继续尝试下一个扩展名/候选名。
+          }
+        }
+        return null
+      })()
+      this._previewFontCache.set(fileBase, task)
+      return task
+    },
+    async loadPreviewFonts(settings) {
+      const fontKey = `${settings?.font || ''}|${settings?.fontUrl || ''}`
+      if (this._assLoadedFontKey === fontKey && this._assLoadedFonts?.length) {
+        return this._assLoadedFonts
+      }
+      for (const fileBase of this.fontFileBases(settings)) {
+        const regular = await this.fetchPreviewFont(fileBase)
+        if (!regular) continue
+        const bold = await this.fetchPreviewFont(`${fileBase}-Bold`)
+        const fonts = bold ? [regular, bold] : [regular]
+        this._assLoadedFontKey = fontKey
+        this._assLoadedFonts = fonts
+        return fonts
+      }
+      this._assLoadedFontKey = fontKey
+      this._assLoadedFonts = []
+      return []
+    },
+    async applyAssSubtitle() {
+      const preview = this.subtitlePreview
+      const video = this.$refs.videoRef
+      if (!preview?.text || !video || !video.videoWidth || !video.videoHeight) return
+      const token = ++this._assToken
+      const playRes = this.buildPreviewPlayRes()
+      const assText = buildPreviewAss({
+        settings: preview,
+        text: preview.text,
+        playResX: playRes.x,
+        playResY: playRes.y
+      })
+      try {
+        if (!this._assRenderer) {
+          const fonts = await this.loadPreviewFonts(preview)
+          if (token !== this._assToken) return
+          // wasm/胶水脚本放在 public/jassub 下原样加载，避免被 webpack/Babel 改写。
+          const wasmBase = 'jassub/wasm/'
+          const options = {
+            video,
+            subContent: assText,
+            fonts,
+            queryFonts: false,
+            workerUrl: this.assetUrl('jassub/worker.js'),
+            wasmUrl: this.assetUrl(`${wasmBase}jassub-worker.wasm`),
+            modernWasmUrl: this.assetUrl(`${wasmBase}jassub-worker-modern.wasm`),
+            wasmWorkerUrl: this.assetUrl(`${wasmBase}jassub-worker.js`),
+            modernWasmWorkerUrl: this.assetUrl(`${wasmBase}jassub-worker-modern.js`)
+          }
+          if (fonts.length) options.defaultFont = preview.font
+          const renderer = new JASSUB(options)
+          this._assRenderer = renderer
+          await renderer.ready
+          if (token !== this._assToken) return
+          // 视频暂停时 JASSUB 不会收到新的视频帧，需要主动画一帧，
+          // 否则要等用户点播放后预览字幕才出现。
+          await this.drawAssSubtitleFrame(true)
+          if (token !== this._assToken) return
+          this.assSubtitleReady = true
+        } else {
+          const renderer = this._assRenderer
+          await renderer.ready
+          if (token !== this._assToken) return
+          if (this._assLoadedFontKey !== `${preview.font || ''}|${preview.fontUrl || ''}`) {
+            const fonts = await this.loadPreviewFonts(preview)
+            if (fonts.length) await renderer.renderer.addFonts(fonts)
+            if (token !== this._assToken) return
+          }
+          await renderer.renderer.setTrack(assText)
+          this.assSubtitleReady = true
+          await this.drawAssSubtitleFrame(true)
+        }
+      } catch (error) {
+        console.warn('[VideoPreview] JASSUB 字幕渲染失败，回退到 CSS 预览:', error)
+        this.disposeAssRenderer()
+      }
+    },
+    drawAssSubtitleFrame(repaint = true) {
+      const renderer = this._assRenderer
+      const video = this.$refs.videoRef
+      if (!renderer || !video || !video.videoWidth || !video.videoHeight) return Promise.resolve()
+      return Promise.resolve(renderer.manualRender({
+        expectedDisplayTime: performance.now(),
+        width: video.videoWidth,
+        height: video.videoHeight,
+        mediaTime: video.currentTime || 0
+      }, repaint)).catch(error => {
+        console.warn('[VideoPreview] JASSUB 绘制字幕失败:', error)
+      })
+    },
+    async disposeAssRenderer() {
+      this._assToken++
+      const renderer = this._assRenderer
+      this._assRenderer = null
+      this._assLoadedFontKey = ''
+      this._assLoadedFonts = null
+      this.assSubtitleReady = false
+      if (renderer) {
+        try {
+          await renderer.destroy()
+        } catch (error) {
+          // 已经销毁或 worker 已退出时忽略。
+        }
+      }
+    },
     updateRegion(index, value) {
       if (this.regions) {
         const regions = this.regions.map(region => ({ ...region }))
@@ -152,6 +350,14 @@ export default {
     onLoaded() {
       this.duration = this.$refs.videoRef?.duration || this.video?.duration || 0
       this.updateVideoRect()
+      this.scheduleAssSubtitle(0)
+    },
+    onLoadedData() {
+      this.updateVideoRect()
+      if (this.$refs.videoRef?.paused) this.drawAssSubtitleFrame()
+    },
+    onSeeked() {
+      if (this.$refs.videoRef?.paused) this.drawAssSubtitleFrame()
     },
     updateVideoRect() {
       const video = this.$refs.videoRef
@@ -173,6 +379,7 @@ export default {
     },
     onTimeUpdate() {
       this.currentTime = this.$refs.videoRef?.currentTime || 0
+      if (this.$refs.videoRef?.paused) this.drawAssSubtitleFrame()
     },
     togglePlay() {
       const el = this.$refs.videoRef
@@ -220,6 +427,13 @@ export default {
     max-width: 100%;
     max-height: 100%;
     display: block;
+  }
+
+  // JASSUB 会把 canvas 插到 video 后面，按视频实际渲染区域定位。
+  &__screen ::v-deep canvas.JASSUB {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
   }
 
   &__overlay {

@@ -66,7 +66,7 @@
               </div>
               <span class="key-hint">
                 API 接入请参考
-                <a class="link" href="#" @click.prevent="$message.info('API文档暂未配置')">API 文档</a>
+                <a class="link" href="#" @click.prevent="openApiDoc">API 文档</a>
               </span>
             </div>
             <div v-if="user.apiKey" class="key-row">
@@ -154,6 +154,7 @@ import {
   createApiKey,
   deleteAccount
 } from '@/api/user'
+import { openExternalUrl } from '@/utils/external'
 
 export default {
   name: 'UserCenterView',
@@ -206,6 +207,19 @@ export default {
     await this.loadUser()
   },
   methods: {
+    // API 文档地址由系统-首页信息接口下发，用系统浏览器打开
+    async openApiDoc() {
+      const url = this.$store.getters.apiDocUrl
+      if (!url) {
+        this.$message.info('API文档暂未配置')
+        return
+      }
+      try {
+        await openExternalUrl(url)
+      } catch (error) {
+        this.$message.warning(error.message || '打开 API 文档失败')
+      }
+    },
     // 接口返回 40001（积分不足）时会带上 purchase=1 跳转到个人中心，自动弹出购买积分弹窗
     openPurchaseFromQuery() {
       if (!this.$route.query.purchase) return

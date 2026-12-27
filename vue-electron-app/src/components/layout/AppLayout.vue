@@ -70,7 +70,7 @@
           <p class="top-header__subtitle">{{ headerSubtitle }}</p>
         </div>
         <div class="top-header__right">
-          <button v-if="showTutorial" class="btn-outline">使用教程</button>
+          <button type="button" class="btn-outline" @click="openTutorial">使用教程</button>
           <button type="button" class="points-badge" @click="openPointsDetail">
             <AppIcon name="coin" :size="16" color="#ff7a00" />
             积分 {{ userPoints }}
@@ -99,19 +99,24 @@
         @success="handlePurchaseSuccess"
       />
     </div>
+
+    <!-- 系统公告浮窗（右下角，可关闭） -->
+    <HomeNotice />
   </div>
 </template>
 
 <script>
 import AppLogo from '@/components/common/AppLogo.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import HomeNotice from '@/components/common/HomeNotice.vue'
 import PointsDetailDialog from '@/components/user/PointsDetailDialog.vue'
 import PointPackPurchaseDialog from '@/components/user/PointPackPurchaseDialog.vue'
 import { fetchCurrentUser } from '@/api/user'
+import { openExternalUrl } from '@/utils/external'
 
 export default {
   name: 'AppLayout',
-  components: { AppLogo, AppIcon, PointsDetailDialog, PointPackPurchaseDialog },
+  components: { AppLogo, AppIcon, HomeNotice, PointsDetailDialog, PointPackPurchaseDialog },
   data() {
     return {
       activeMenu: 'quick-video-translate',
@@ -175,26 +180,53 @@ export default {
       if (['video-audio-remove', 'video-audio-remove-create'].includes(this.$route.name)) return '一键去除视频中的背景音和音效'
       return '视频翻译 / 配音 / 压制 一站式解决方案'
     },
-    showTutorial() {
-      return ![
-        'subtitle-translate',
-        'subtitle-erase',
-        'video-audio-remove',
-        'user-center',
-        'contact-us',
-        'system-settings'
-      ].includes(this.$route.name)
+    introUrl() {
+      return this.$store.getters.introUrl || ''
+    },
+    apiDocUrl() {
+      return this.$store.getters.apiDocUrl || ''
     }
   },
   watch: {
     '$route'() {
       this.syncActiveMenu()
+      this.fetchHomeInfoIfNeeded()
     }
   },
   created() {
     this.syncActiveMenu()
+    this.fetchHomeInfoIfNeeded()
   },
   methods: {
+    // 首页（各主功能页）每次进入都要拉取最新公告/教程/API 文档地址；
+    // 其余页面只在本次运行还没拿到过时补拉一次，保证个人中心能拿到 API 文档链接
+    fetchHomeInfoIfNeeded() {
+      const force = this.isHomeRoute(this.$route.name)
+      if (!force && this.$store.state.homeInfoLoaded) return
+      this.$store.dispatch('fetchHomeInfo', { force })
+    },
+    isHomeRoute(name) {
+      return [
+        'home',
+        'quick-video-translate',
+        'quick-video-translate-new',
+        'professional-refinement',
+        'subtitle-translate',
+        'subtitle-erase',
+        'video-audio-remove'
+      ].includes(name)
+    },
+    async openTutorial() {
+      if (!this.introUrl) {
+        this.$message.info('使用教程暂未配置')
+        return
+      }
+      try {
+        await openExternalUrl(this.introUrl)
+      } catch (error) {
+        this.$message.warning(error.message || '打开教程失败')
+      }
+    },
     syncActiveMenu() {
       const routeToMenu = {
         'quick-video-translate': 'quick-video-translate',

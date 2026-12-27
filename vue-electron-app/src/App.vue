@@ -43,6 +43,8 @@
 </template>
 
 <script>
+import { checkForUpdate } from '@/utils/updater'
+
 const EXPORT_STATE_KEY = 'qvt_export_floating_state'
 
 export default {
@@ -70,16 +72,23 @@ export default {
     window.addEventListener('storage', this.refreshExportState)
     this.startDotTimer()
     this.disposeCheckUpdate = window.electronAPI?.onCheckUpdate?.(this.handleCheckUpdate)
+    // 渲染进程首次加载完成较晚时，主进程的启动检查事件可能早于监听注册，这里兜底再检查一次
+    // （自动检查内部有 6 小时冷却，不会重复请求）
+    this.startupUpdateTimer = window.setTimeout(() => {
+      checkForUpdate({ manual: false })
+    }, 10000)
   },
   beforeDestroy() {
     window.removeEventListener('qvt-export-state-change', this.refreshExportState)
     window.removeEventListener('storage', this.refreshExportState)
     this.stopDotTimer()
+    if (this.startupUpdateTimer) window.clearTimeout(this.startupUpdateTimer)
     if (this.disposeCheckUpdate) this.disposeCheckUpdate()
   },
   methods: {
-    handleCheckUpdate() {
-      this.$message.info('当前已是最新版本')
+    handleCheckUpdate(payload = {}) {
+      // 菜单为手动触发（无更新时给出提示），启动检查为静默触发
+      return checkForUpdate({ manual: payload.manual !== false })
     },
     startDotTimer() {
       this.stopDotTimer()

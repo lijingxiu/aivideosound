@@ -1,0 +1,41 @@
+{
+  "versions": [
+    {
+      "version": "0.4.0",
+      "platform": "darwin",
+      "arches": ["x64", "arm64"],
+      "fileName": "QianYin-0.4.0-darwin-universal.dmg",
+      "installMode": "open",
+      "releaseDate": "2026-12-26",
+      "releaseNotes": [
+        "体验优化与问题修复"
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "platform": "darwin",
+      "arches": ["x64", "arm64"],
+      "fileName": "QianYin-0.3.0-darwin-universal.dmg",
+      "installMode": "open",
+      "releaseDate": "2026-12-26",
+      "releaseNotes": [
+        "修复长视频导出时字幕错位的问题",
+        "新增快速字幕翻译批量任务",
+        "优化应用启动速度与内存占用"
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "platform": "win32",
+      "arches": ["x64"],
+      "fileName": "QianYin-0.2.0-win32-x64.exe",
+      "installMode": "silent",
+      "releaseDate": "2026-12-21",
+      "releaseNotes": [
+        "修复长视频导出时字幕错位的问题",
+        "新增快速字幕翻译批量任务",
+        "优化应用启动速度与内存占用"
+      ]
+    }
+  ]
+}

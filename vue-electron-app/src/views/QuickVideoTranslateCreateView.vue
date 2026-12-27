@@ -358,7 +358,8 @@ export default {
       if (!this.burnSubtitle || !settings?.font || !settings?.size) return null
       const language = this.targetLanguages.find(item => item.code === this.targetLanguage)
       if (!language?.demoSubtitle) return null
-      return { ...settings, text: language.demoSubtitle }
+      const font = (language.fontList || []).find(item => item.key === settings.font)
+      return { ...settings, fontUrl: font?.url || '', text: language.demoSubtitle }
     },
     subtitleMatchList() {
       return this.videos.map(video => ({
