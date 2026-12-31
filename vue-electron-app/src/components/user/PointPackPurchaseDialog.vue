@@ -78,6 +78,7 @@
                   class="alipay-frame"
                   :style="alipayFrameStyle"
                   :src="alipayFrameUrl"
+                  scrolling="no"
                   title="支付宝支付二维码"
                   sandbox="allow-forms allow-scripts allow-same-origin"
                   referrerpolicy="no-referrer"
@@ -197,7 +198,7 @@ export default {
       return Boolean(this.alipayFrameUrl || this.qrDataUrl)
     },
     alipayFrameStyle() {
-      // 支付宝页面内容跨域，按签名参数中的原始码宽缩放整个 iframe。
+      // 支付宝页面内容跨域，隐藏 iframe 滚动条后按原始码宽缩放，避免显示区域出现额外留白。
       let codeWidth = 100
       try {
         const gateway = new URL(this.alipayFrameUrl)
@@ -212,7 +213,7 @@ export default {
       return {
         width: `${codeWidth}px`,
         height: `${codeWidth}px`,
-        transform: `scale(${240 / codeWidth})`
+        transform: `scale(${288 / codeWidth})`
       }
     },
     channelLabel() {
@@ -744,6 +745,7 @@ $border: #eef0f3;
   padding: 0;
   border: 0;
   background: #fff;
+  overflow: hidden;
   transform-origin: center;
 }
 

@@ -5,7 +5,7 @@ import { fetchHomeInfo as fetchHomeInfoApi } from '@/api/home'
 Vue.use(Vuex)
 
 const AUTH_KEY = 'qianyin_auth'
-// 记住用户关闭过哪条公告，公告内容变化后会重新弹出
+// 公告每次成功获取首页信息后重新显示，不按公告内容记录关闭状态
 const HOME_NOTICE_CLOSED_KEY = 'qianyin_home_notice_closed'
 
 function loadClosedNotice() {
@@ -78,6 +78,12 @@ export default new Vuex.Store({
     SET_HOME_INFO(state, info) {
       state.homeInfo = normalizeHomeInfo(info)
       state.homeInfoLoaded = true
+      state.noticeClosed = ''
+      try {
+        localStorage.removeItem(HOME_NOTICE_CLOSED_KEY)
+      } catch (error) {
+        // ignore
+      }
     },
     // 拉取失败也标记为已请求，避免每次切页面都重复打接口
     SET_HOME_INFO_FAILED(state) {

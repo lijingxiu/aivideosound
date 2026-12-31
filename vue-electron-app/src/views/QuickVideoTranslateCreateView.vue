@@ -121,7 +121,7 @@
               </span>
               <div class="segment-setting-row"><span>视频时长动态调整 <el-tooltip content="开启后，将适当延长视频时长，以达到最佳配音效果" placement="top"><i class="setting-info">i</i></el-tooltip></span><el-switch v-model="durationAdjust" active-color="#ed6200"/></div>
               <div class="segment-setting-row"><span>配音时间轴动态调整 <el-tooltip content="开启后，将适当调整配音时间轴信息，均衡配音语速，以达到最佳配音效果（音画必须严格对齐的请关闭）" placement="top"><i class="setting-info">i</i></el-tooltip></span><el-switch v-model="timestampAdjust" active-color="#ed6200"/></div>
-              <div class="voice-library-selector"><AiVoiceLibrary :key="targetLanguage" v-model="selectedVoice" :language-id="targetLanguageId" :language-name="targetLanguageName"/></div>
+              <div class="voice-library-selector"><AiVoiceLibrary :key="targetLanguage" v-model="selectedVoice" :language-code="targetLanguageCode" :language-name="targetLanguageName"/></div>
             </el-tab-pane>
           </el-tabs>
         </div>
@@ -223,6 +223,7 @@ import {SUBTITLE_SOURCES, MAX_VIDEO_COUNT, SUPPORTED_CODECS} from '@/constants/p
 import {validateVideoFile, naturalSort, getFileExt, getBaseName} from '@/utils/videoValidator';
 import {calcTotalPoints, calcVideoPointDetails} from '@/utils/pointsCalculator';
 import {fetchProjectInfo, getOriginalUploadPolicy, submitProjectTask} from '@/api/project'
+import { fetchCurrentUser } from '@/api/user'
 import { getBizData } from '@/utils/apiResult'
 
 export default {
@@ -340,9 +341,8 @@ export default {
     targetFontList() {
       return this.targetLanguages.find(language => language.code === this.targetLanguage)?.fontList || []
     },
-    targetLanguageId() {
-      const language = this.targetLanguages.find(item => item.code === this.targetLanguage)
-      return language?.langId ?? language?.languageId ?? language?.id ?? language?.code ?? this.targetLanguage
+    targetLanguageCode() {
+      return this.targetLanguage
     },
     targetLanguageName() {
       return this.targetLanguages.find(item => item.code === this.targetLanguage)?.name || ''
@@ -763,9 +763,15 @@ export default {
         return this.$alert('配音与字幕压制不能同时关闭', '提示', {type: 'warning'})
       }
       try {
-        // const r = await fetchUserPoints();
-        // const points = Number(r?.points ?? r?.data?.points ?? this.$store.state.user?.points ?? 0);
-        // if (points < this.totalPoints) return alert('您的积分不足，无法提交此任务');
+        const latestUser = await fetchCurrentUser()
+        const latestPoints = Number(latestUser?.pointLeft ?? latestUser?.points ?? this.$store.getters.pointLeft ?? 0)
+        const userInfo = { ...latestUser }
+        delete userInfo.token
+        await this.$store.dispatch('updateUser', { ...userInfo, pointLeft: latestPoints, points: latestPoints })
+        if (latestPoints < this.totalPoints) {
+          this.$store.commit('SET_PURCHASE_DIALOG', true)
+          return
+        }
         this.submitting = true;
         this.status = 'active';
         this.step = 0;

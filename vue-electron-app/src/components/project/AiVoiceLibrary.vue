@@ -10,7 +10,7 @@
         <header class="dialog-head"><strong>AI音色库</strong><button type="button" aria-label="关闭" @click="close">×</button></header>
         <div class="dialog-content">
           <nav class="voice-tabs"><button :class="{active: tab === 'all'}" @click="changeTab('all')">系统音色</button><button :class="{active: tab === 'fav'}" @click="changeTab('fav')">收藏音色</button></nav>
-          <div class="filter-head"><span>已为您筛选支持「{{ languageName || languageId || '目标语言' }}」的AI音色</span><label><input v-model="withMulti" type="checkbox" @change="loadList">叠加显示支持多语种的音色 <el-tooltip content="当前语种对应音色较少时，可勾选叠加显示更多音色" placement="top">
+          <div class="filter-head"><span>已为您筛选支持「{{ languageName || languageCode || '目标语言' }}」的AI音色</span><label><input v-model="withMulti" type="checkbox" @change="loadList">叠加显示支持多语种的音色 <el-tooltip content="当前语种对应音色较少时，可勾选叠加显示更多音色" placement="top">
             <i>i</i>
           </el-tooltip> </label></div>
           <div class="filters"><input class="search-input" v-model="keyword" placeholder="输入关键词搜索" @input="searchDebounced"><el-select v-model="gender" class="filter-select" placeholder="全部性别" popper-class="voice-filter-popper" @change="loadList"><el-option label="全部性别" value=""></el-option><el-option label="男" value="1"></el-option><el-option label="女" value="2"></el-option></el-select><el-select v-model="age" class="filter-select" placeholder="全部年龄" popper-class="voice-filter-popper" @change="loadList"><el-option label="全部年龄" value=""></el-option><el-option label="少年" value="1"></el-option><el-option label="青年" value="2"></el-option><el-option label="中年" value="3"></el-option><el-option label="老年" value="4"></el-option></el-select></div>
@@ -37,11 +37,11 @@ import { getBizData } from '@/utils/apiResult'
 
 export default {
   name: 'AiVoiceLibrary',
-  props: { languageId: { type: [String, Number], default: '' }, languageName: { type: String, default: '' }, value: { type: Object, default: null } },
+  props: { languageCode: { type: String, default: '' }, languageName: { type: String, default: '' }, value: { type: Object, default: null } },
   data: () => ({ visible: false, tab: 'all', speakers: [], selectedSpeaker: null, keyword: '', gender: '', age: '', withMulti: false, loading: false, playingId: null, searchTimer: null, requestId: 0 }),
   watch: {
     value: { immediate: true, handler(value) { this.selectedSpeaker = value || null } },
-    languageId() {
+    languageCode() {
       clearTimeout(this.searchTimer)
       this.tab = 'all'
       this.keyword = ''
@@ -60,7 +60,7 @@ export default {
   beforeDestroy() { clearTimeout(this.searchTimer); this.$refs.audio?.pause() },
   methods: {
     openLibrary() {
-      if (!this.languageId) {
+      if (!this.languageCode) {
         this.$message?.warning('请先选择目标语言')
         return
       }
@@ -72,10 +72,10 @@ export default {
     changeTab(tab) { if (this.tab !== tab) { this.tab = tab; this.loadList() } },
     searchDebounced() { clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.loadList(), 300) },
     async loadList() {
-      if (!this.languageId) { this.speakers = []; return }
+      if (!this.languageCode) { this.speakers = []; return }
       const requestId = ++this.requestId
       this.loading = true
-      const params = new URLSearchParams({ token: getProjectToken(), langId: String(this.languageId), withMulti: this.withMulti ? '1' : '0', gender: this.gender, age: this.age, keyword: this.keyword })
+      const params = new URLSearchParams({ token: getProjectToken(), langCode: this.languageCode, withMulti: this.withMulti ? '1' : '0', gender: this.gender, age: this.age, keyword: this.keyword })
       try {
         const response = await request(`/Speaker${this.tab === 'fav' ? 'Fav' : ''}/GetList?${params.toString()}`)
         if (requestId !== this.requestId) return

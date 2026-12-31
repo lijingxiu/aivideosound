@@ -3,6 +3,12 @@
     <keep-alive include="QuickVideoTranslateTasksView">
       <router-view />
     </keep-alive>
+    <PointPackPurchaseDialog
+      :visible="purchaseDialogVisible"
+      :point-left="pointLeft"
+      @update:visible="setPurchaseDialog"
+      @success="handlePurchaseSuccess"
+    />
     <button
       v-if="exportFloating"
       type="button"
@@ -43,16 +49,28 @@
 </template>
 
 <script>
-import { checkForUpdate } from '@/utils/updater'
+import { checkForUpdate, resetAutoUpdateCheck } from '@/utils/updater'
+import PointPackPurchaseDialog from '@/components/user/PointPackPurchaseDialog.vue'
+import { fetchCurrentUser } from '@/api/user'
 
 const EXPORT_STATE_KEY = 'qvt_export_floating_state'
 
 export default {
   name: 'App',
+  components: { PointPackPurchaseDialog },
   data() {
     return {exportFloating: false, exportRunning: false, exportQueue: [], projectId: '', dotCount: 1, dotTimer: null, exportDialogVisible: false}
   },
   computed: {
+    isLoggedIn() {
+      return this.$store.getters.isLoggedIn
+    },
+    purchaseDialogVisible() {
+      return this.$store.state.purchaseDialog
+    },
+    pointLeft() {
+      return this.$store.getters.pointLeft
+    },
     exportDone() {
       if (!this.exportQueue.length) return false
       return this.exportQueue.every(item => item.type === 'success')
@@ -64,6 +82,14 @@ export default {
     },
     onTasksPage() {
       return this.$route.name === 'quick-video-translate-tasks' && Boolean(this.$route.params.id)
+    }
+  },
+  watch: {
+    isLoggedIn(login) {
+      // 更新检查需要登录态：启动时未登录/登录态失效则跳过，登录成功后再补一次静默检查
+      if (!login) return
+      resetAutoUpdateCheck()
+      checkForUpdate({ manual: false })
     }
   },
   mounted() {
@@ -89,6 +115,20 @@ export default {
     handleCheckUpdate(payload = {}) {
       // 菜单为手动触发（无更新时给出提示），启动检查为静默触发
       return checkForUpdate({ manual: payload.manual !== false })
+    },
+    setPurchaseDialog(visible) {
+      this.$store.commit('SET_PURCHASE_DIALOG', visible)
+    },
+    async handlePurchaseSuccess() {
+      this.$message.success('支付成功，积分已到账')
+      try {
+        const info = { ...(await fetchCurrentUser()) }
+        delete info.token
+        const pointLeft = Number(info.pointLeft ?? info.points ?? 0)
+        await this.$store.dispatch('updateUser', { ...info, pointLeft, points: pointLeft })
+      } catch (error) {
+        if (!error.messageShown) this.$message.error(error.message || '获取用户信息失败')
+      }
     },
     startDotTimer() {
       this.stopDotTimer()

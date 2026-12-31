@@ -78,7 +78,14 @@
               </div>
             </template>
           </el-table-column>
-          <template slot="empty"><el-empty description="暂无字幕与水印擦除记录" :image-size="80" /></template>
+          <template slot="empty">
+            <el-empty description="暂无字幕与水印擦除记录" :image-size="80">
+              <div class="empty-actions" style="display: flex; justify-content: center; gap: 12px;">
+                <el-button size="small" @click="$root.$emit('open-app-tutorial')">使用教程</el-button>
+                <el-button size="small" type="primary" class="empty-create-button" @click="$router.push({ name: 'subtitle-erase-create' })">新建项目</el-button>
+              </div>
+            </el-empty>
+          </template>
         </el-table>
       </div>
 

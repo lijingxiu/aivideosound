@@ -103,7 +103,24 @@ export default {
   beforeDestroy() { this.videos.forEach(video => video.objectUrl && URL.revokeObjectURL(video.objectUrl)) },
   methods: {
     async loadInfo() { try { const response = await fetchSubtitleEraseInfo(); const data = getBizData(response); this.information = data; const config = data?.pointConfig || {}; this.standardPoints = Number(config.VideoErase) || 50; this.proPoints = Number(config.VideoErasePro) || 100 } catch (error) { console.warn('获取字幕擦除配置失败', error) } },
-    handleBack() { if (!this.videos.length || this.submitting) return this.$router.push({ name: 'subtitle-erase' }); this.$confirm('已上传的视频和设置尚未提交，确定离开吗？', '提示', { confirmButtonText: '离开', cancelButtonText: '继续编辑', type: 'warning' }).then(() => this.$router.push({ name: 'subtitle-erase' })).catch(() => {}) },
+    async handleBack() {
+      if (this.submitting) return
+      if (!this.videos.length) return this.$router.back()
+      try {
+        await this.$confirm(
+          '你填写的内容尚未提交，离开后将无法保留，已上传的视频和各项设置都会丢失。确定要离开吗？',
+          '离开当前页面？',
+          {
+            confirmButtonText: '放弃并离开',
+            cancelButtonText: '继续编辑',
+            type: 'warning'
+          }
+        )
+        this.$router.back()
+      } catch (error) {
+        // 用户选择继续编辑，停留在当前页面
+      }
+    },
     changeVersion(name) {
       if (name === this.versionTab) return
       const value = name === 'pro'
@@ -231,7 +248,7 @@ export default {
       this.submitting = true; this.step = 0; this.status = 'active'; this.completedUploads = 0
       try {
         this.step = 1; const originals = []; for (const video of this.videos) { originals.push(await this.uploadVideo(video)); this.completedUploads += 1 } this.step = 2
-        const localPoints = Number(this.$store.state.user?.points || 0); if (localPoints < this.totalPoints) { this.submitting = false; const buy = await this.$confirm('您的积分不足，无法提交此任务，立即购买积分？', '积分不足', { confirmButtonText: '立即购买', cancelButtonText: '取消', type: 'warning' }).then(() => true).catch(() => false); if (buy) this.$message.info('请前往积分购买页面'); return }
+        const localPoints = Number(this.$store.state.user?.points || 0); if (localPoints < this.totalPoints) { this.submitting = false; this.status = 'active'; this.$store.commit('SET_PURCHASE_DIALOG', true); return }
         const payload = { type: this.proMode ? Number(this.eraseType) : 3, originalListStr: JSON.stringify(originals), locationListStr: this.proMode ? JSON.stringify(this.regions.map(region => ({ top_left_x: region.x, top_left_y: region.y, bottom_right_x: region.x + region.w, bottom_right_y: region.y + region.h }))) : '', timeListStr: this.proMode ? JSON.stringify(this.times.map(item => ({ start_time: Number(item.start), end_time: Number(item.end) }))) : '' }
         await submitSubtitleErase(payload); this.status = 'done'; this.$message.success('任务提交成功'); setTimeout(() => this.$router.push({ name: 'subtitle-erase' }), 500)
       } catch (error) { this.submitting = false; this.status = 'active'; if (!error.messageShown) this.$alert(error.message || '提交失败，请稍后重试', '提交失败', { type: 'error' }) }

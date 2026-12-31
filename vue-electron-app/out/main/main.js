@@ -19,7 +19,7 @@ console.log('[启动] 诊断信息:', {
     resourcesPath: process.resourcesPath,
     logPath
 });
-const { existsSync, mkdirSync, readFileSync, writeFileSync, copyFile, unlink, rmSync, statSync, readdirSync, createReadStream, createWriteStream, chmodSync } = require('fs');
+const { existsSync, mkdirSync, readFileSync, writeFileSync, copyFile, unlink, unlinkSync, rmSync, renameSync, statSync, readdirSync, createReadStream, createWriteStream, chmodSync } = require('fs');
 const { spawn, execFileSync } = require('child_process');
 const ffmpegStaticPath = require('ffmpeg-static');
 
@@ -257,6 +257,7 @@ async function exportBurnVideo(event, { taskId, projectId, materialName, videoUr
     const audioPath = join(dir, `${id}${extFromUrl(audioUrl, '.mp3')}`);
     const subtitlePath = join(dir, `${id}${extFromUrl(subtitleUrl, '.ass')}`);
     const outputPath = getExportOutputPath(projectId, materialName, taskId);
+    const temporaryOutputPath = `${outputPath}.part`;
     if (existsSync(outputPath)) {
         console.log('[导出] 已存在导出视频，直接标记成功:', outputPath);
         return { path: outputPath, alreadyExported: true };
@@ -298,7 +299,8 @@ async function exportBurnVideo(event, { taskId, projectId, materialName, videoUr
     const resolvedFontsDir = resolveFontsDir(fontsDir);
     const escapedFontsDir = resolvedFontsDir ? escapeFilterPath(resolvedFontsDir) : '';
     const filter = `[0:v]noise=alls=2:allf=t,eq=brightness=0.003:contrast=1.002,scale=iw+4:ih+4,crop=iw-4:ih-4:2:2,subtitles=filename=${escapedSubtitle}${escapedFontsDir ? `:fontsdir=${escapedFontsDir}` : ''}[vout]`;
-    const args = ['-hide_banner', '-v', 'info', '-stats', '-y', '-i', videoPath, '-i', audioPath, '-filter_complex', filter, '-map', '[vout]', '-c:v', 'libx264', '-crf', '22', '-preset', 'faster', '-map', '1:a', '-c:a', 'copy', '-map_metadata', '-1', outputPath];
+    if (existsSync(temporaryOutputPath)) unlinkSync(temporaryOutputPath);
+    const args = ['-hide_banner', '-v', 'info', '-stats', '-y', '-i', videoPath, '-i', audioPath, '-filter_complex', filter, '-map', '[vout]', '-c:v', 'libx264', '-crf', '22', '-preset', 'faster', '-map', '1:a', '-c:a', 'copy', '-map_metadata', '-1', '-f', 'mp4', temporaryOutputPath];
     console.log('[导出] 开始压制:', { taskId, command: ffmpegPath, args, outputPath });
     await new Promise((resolve, reject) => {
         const child = spawn(ffmpegPath, args);
@@ -323,6 +325,8 @@ async function exportBurnVideo(event, { taskId, projectId, materialName, videoUr
             }
         });
     });
+    renameSync(temporaryOutputPath, outputPath);
+    console.log('[导出] 临时文件已重命名为正式视频:', outputPath);
     return { path: outputPath };
 }
 
@@ -705,6 +709,11 @@ function buildAppMenu() {
     // Electron 就绪时会用默认进程名覆盖之前设置的 app.name，这里重新设置，
     // 使 macOS 菜单栏左上角显示「千音传译」而不是 Electron
     app.setName(appName);
+    // 菜单栏仅在 macOS 系统顶栏显示；Windows 下移除应用菜单，避免菜单项出现在窗口内容顶部
+    if (process.platform !== 'darwin') {
+        Menu.setApplicationMenu(null);
+        return;
+    }
     const template = [
         {
             label: appName,
@@ -743,6 +752,7 @@ function createWindow() {
         height: 1200,
         title: appName,
         icon: appIconPath,
+        autoHideMenuBar: process.platform !== 'darwin',
         webPreferences: {
             preload: join(__dirname, '../preload/index.js'),
             nodeIntegration: true,

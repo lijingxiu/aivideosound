@@ -71,6 +71,14 @@
               </div>
             </template>
           </el-table-column>
+          <template slot="empty">
+            <el-empty description="暂无快译项目记录" :image-size="80">
+              <div class="empty-actions" style="display: flex; justify-content: center; gap: 12px;">
+                <el-button size="small" @click="$root.$emit('open-app-tutorial')">使用教程</el-button>
+                <el-button size="small" type="primary" class="empty-create-button" @click="$router.push({ name: 'quick-video-translate-new' })">新建项目</el-button>
+              </div>
+            </el-empty>
+          </template>
         </el-table>
       </div>
 

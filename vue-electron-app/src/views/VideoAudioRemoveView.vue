@@ -73,7 +73,14 @@
               </div>
             </template>
           </el-table-column>
-          <template slot="empty"><el-empty description="暂无视频去背景音记录" :image-size="80" /></template>
+          <template slot="empty">
+            <el-empty description="暂无视频去背景音记录" :image-size="80">
+              <div class="empty-actions" style="display: flex; justify-content: center; gap: 12px;">
+                <el-button size="small" @click="$root.$emit('open-app-tutorial')">使用教程</el-button>
+                <el-button size="small" type="primary" class="empty-create-button" @click="$router.push({ name: 'video-audio-remove-create' })">新建项目</el-button>
+              </div>
+            </el-empty>
+          </template>
         </el-table>
       </div>
 
@@ -298,7 +305,7 @@ $primary: #f07822;
 .audio-remove-page { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; padding: 22px 24px; background: #fff; }
 .toolbar, .toolbar-left, .toolbar-right, .actions, .name-cell { display: flex; align-items: center; }
 .toolbar { justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; } .toolbar-right { gap: 12px; } .search-input { width: 240px; } .state-select { width: 128px; }
-.toolbar-left ::v-deep .el-button:hover, .toolbar-right ::v-deep .el-button:hover { border-color: $primary; color: $primary; } .error-alert { margin-bottom: 12px; }
+.toolbar-left ::v-deep .el-button:hover, .toolbar-right ::v-deep .el-button:hover { border-color: $primary; color: $primary; } .toolbar-right ::v-deep .add-button { border-color: $primary; color: #fff; background: $primary; } .toolbar-right ::v-deep .add-button:hover { border-color: darken($primary, 6%); color: #fff; background: darken($primary, 6%); } .error-alert { margin-bottom: 12px; }
 .table-frame { width: 100%; flex: 0 1 auto; min-height: 0; max-height: 100%; overflow: auto; border: 1px solid #ebeef5; } .data-table { width: 100%; color: #333; font-size: 13px; }
 .data-table ::v-deep th { background: #f5f6f8; color: #50545a; font-weight: 500; } .data-table ::v-deep td, .data-table ::v-deep th { padding: 10px 0; border-right: 0; } .data-table ::v-deep .cell { line-height: 22px; }
 .data-table ::v-deep .el-table::before { display: none; } .data-table ::v-deep .el-checkbox__input.is-checked .el-checkbox__inner { border-color: $primary; background: $primary; }

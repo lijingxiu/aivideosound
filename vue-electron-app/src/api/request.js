@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@/config'
-import { Message, MessageBox } from 'element-ui'
+import { Message } from 'element-ui'
 import store from '@/store'
 
 const LOGIN_ENDPOINTS = ['/User/LoginMobile', '/User/LoginWxWeb']
@@ -68,21 +68,10 @@ function redirectToLogin() {
   }
 }
 
-let pointsDialogVisible = false
-
-// 40001 积分不足：引导用户前往个人中心购买积分
+// 40001 积分不足：在当前页面直接打开购买弹窗，避免离开表单页丢失填写内容
 function promptBuyPoints() {
-  if (pointsDialogVisible) return
-  pointsDialogVisible = true
-  MessageBox.confirm('您的积分不足，请先购买积分', '积分不足', {
-    confirmButtonText: '立即购买',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    window.location.hash = `#/user-center?purchase=1&_=${Date.now()}`
-  }, () => {}).then(() => {
-    pointsDialogVisible = false
-  })
+  if (store.state.purchaseDialog) return
+  store.commit('SET_PURCHASE_DIALOG', true)
 }
 
 function resolveCode(body, httpStatus) {

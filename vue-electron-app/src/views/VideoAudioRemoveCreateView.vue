@@ -127,7 +127,7 @@ export default {
       if (!this.videos.length) return this.$alert('请上传视频', '提示', { type: 'warning' })
       const latestPoints = await this.getLatestPoints().catch(() => Number(this.$store.state.user?.points || 0))
       if (latestPoints < this.totalPoints) {
-        try { await this.$confirm('您的积分不足，无法提交此任务，立即购买积分？', '提示', { confirmButtonText: '立即购买', cancelButtonText: '取消', type: 'warning' }); this.$message.info('积分购买功能即将开放') } catch (error) { /* cancelled */ }
+        this.$store.commit('SET_PURCHASE_DIALOG', true)
         return
       }
       this.submitting = true; this.step = 1; this.status = 'active'

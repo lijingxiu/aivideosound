@@ -2,6 +2,7 @@ import Vue from 'vue'
 import { Message } from 'element-ui'
 import UpdateDialog from '@/components/common/UpdateDialog.vue'
 import { fetchAppUpdate } from '@/api/version'
+import store from '@/store'
 
 const REQUEST_TIMEOUT = 15000
 
@@ -59,26 +60,32 @@ async function getRuntimeInfo() {
   }
 }
 
-function normalizeInstallMode(value) {
-  const mode = String(value || '').trim().toLowerCase()
-  return mode === 'silent' || mode === 'open' ? mode : ''
+function toBoolean(value) {
+  if (typeof value === 'string') {
+    const text = value.trim().toLowerCase()
+    return text === 'true' || text === '1'
+  }
+  return Boolean(value)
 }
 
-function normalizeUpdate(payload, currentVersion) {
+function normalizeUpdate(payload, currentVersion, runtime) {
   const data = payload && typeof payload === 'object' ? payload : {}
   const latestVersion = String(data.latestVersion || '').trim()
-  const downloadUrl = String(data.downloadUrl || '').trim()
+  // 不依赖服务端 hasUpdate 字段，完全按版本号判断是否需要更新
+  const hasUpdate = Boolean(latestVersion && compareVersion(latestVersion, currentVersion) > 0)
   return {
-    hasUpdate: Boolean(latestVersion && downloadUrl && compareVersion(latestVersion, currentVersion) > 0),
+    hasUpdate,
     latestVersion,
-    downloadUrl,
-    fileName: String(data.fileName || '').trim(),
-    fileSize: Number(data.fileSize) || 0,
-    // 服务端下发的安装方式：silent（Windows 静默安装）/ open（macOS 打开 dmg 手动安装）
-    installMode: normalizeInstallMode(data.installMode),
-    forceUpdate: Boolean(data.forceUpdate),
+    // 更新包信息（下载地址 / 文件名 / 大小 / 安装方式）在点击更新时通过 GetDownloadUrl 获取
+    uuid: String(data.uuid || '').trim(),
+    // forceUpdate 为 true 时弹窗不显示关闭按钮和「稍后再说」，强制用户完成更新
+    forceUpdate: toBoolean(data.forceUpdate),
     releaseDate: String(data.releaseDate || ''),
-    releaseNotes: data.releaseNotes || ''
+    releaseNotes: data.releaseNotes || '',
+    platform: runtime.platform,
+    arch: runtime.arch || 'x64',
+    // 服务端未下发安装方式时按平台兜底：Windows 静默安装，macOS 自动替换安装
+    installMode: runtime.platform === 'win32' ? 'silent' : 'open'
   }
 }
 
@@ -125,6 +132,13 @@ export async function checkForUpdate({ manual = false } = {}) {
   if (checking) return
   if (!manual && autoChecked) return
 
+  const token = store.getters.token
+  if (!token) {
+    // 更新检查接口需要登录态：启动时的静默检查直接跳过，登录后再触发
+    if (manual) Message.warning('请先登录后再检查更新')
+    return
+  }
+
   checking = true
   if (!manual) autoChecked = true
   try {
@@ -136,21 +150,23 @@ export async function checkForUpdate({ manual = false } = {}) {
 
     const payload = await withTimeout(
       fetchAppUpdate({
+        token,
+        version: runtime.version,
         platform: runtime.platform,
-        arch: runtime.arch,
-        version: runtime.version
+        arch: runtime.arch || 'x64'
       }),
       REQUEST_TIMEOUT
     )
-
-    const update = normalizeUpdate(payload, runtime.version)
-    if (update.hasUpdate && !update.installMode) {
-      // 服务端未下发安装方式时按平台兜底：Windows 静默安装，macOS 自动替换安装
-      update.installMode = runtime.platform === 'win32' ? 'silent' : 'open'
-    }
-    update.platform = runtime.platform
+    const update = normalizeUpdate(payload, runtime.version, runtime)
+    update.token = token
     if (!update.hasUpdate) {
       if (manual) Message.success(`当前已是最新版本 V${runtime.version}`)
+      return
+    }
+    if (!update.uuid) {
+      // 缺少 uuid 时无法向后端换取下载地址
+      if (manual) Message.error('检查更新失败，请稍后重试')
+      else console.warn('[更新] 服务端未返回 uuid，无法下载更新包')
       return
     }
     openDialog(update, runtime.version)
@@ -163,6 +179,10 @@ export async function checkForUpdate({ manual = false } = {}) {
   } finally {
     checking = false
   }
+}
+
+export function resetAutoUpdateCheck() {
+  autoChecked = false
 }
 
 export function getCurrentVersion() {

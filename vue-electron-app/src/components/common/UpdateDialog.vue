@@ -45,7 +45,7 @@
           v-if="!force"
           type="button"
           class="update-btn update-btn--ghost"
-          :disabled="status === 'downloading'"
+          :disabled="busy"
           @click="handleClose"
         >
           稍后再说
@@ -53,7 +53,7 @@
         <button
           type="button"
           class="update-btn update-btn--primary"
-          :disabled="status === 'downloading'"
+          :disabled="busy"
           @click="handlePrimary"
         >
           {{ btnText }}
@@ -65,6 +65,12 @@
 
 <script>
 import AppIcon from '@/components/common/AppIcon.vue'
+import { fetchUpdateDownloadUrl } from '@/api/version'
+
+function normalizeInstallMode(value) {
+  const mode = String(value || '').trim().toLowerCase()
+  return mode === 'silent' || mode === 'open' ? mode : ''
+}
 
 export default {
   name: 'UpdateDialog',
@@ -79,6 +85,10 @@ export default {
       percent: 0,
       received: 0,
       total: 0,
+      // GetDownloadUrl 返回的文件名 / 大小（KB）/ 安装方式
+      fileName: '',
+      packageSize: 0,
+      installMode: '',
       error: '',
       disposeProgress: null
     }
@@ -90,6 +100,12 @@ export default {
     downloading() {
       return this.status === 'downloading'
     },
+    preparing() {
+      return this.status === 'preparing'
+    },
+    busy() {
+      return this.downloading || this.preparing
+    },
     downloaded() {
       return this.status === 'downloaded'
     },
@@ -100,10 +116,11 @@ export default {
       return raw.split(/\r?\n/).map(line => line.replace(/^[\s*·-]+/, '').trim()).filter(Boolean)
     },
     sizeText() {
-      const size = Number(this.update.fileSize) || 0
+      const size = Number(this.packageSize) || 0
       return size > 0 ? formatSize(size) : ''
     },
     btnText() {
+      if (this.preparing) return '准备中…'
       if (this.downloading) return `下载中 ${this.percent}%`
       if (this.error) return '重新下载'
       if (this.downloaded) return this.installing ? '安装中…' : '关闭'
@@ -112,9 +129,12 @@ export default {
     isMac() {
       return this.update.platform === 'darwin'
     },
+    resolvedInstallMode() {
+      return this.installMode || this.update.installMode || ''
+    },
     installing() {
       if (this.status !== 'downloaded') return false
-      return this.update.installMode === 'silent' || this.isMac
+      return this.resolvedInstallMode === 'silent' || this.isMac
     },
     tipText() {
       if (this.isMac) {
@@ -139,7 +159,7 @@ export default {
     }
     this.escHandler = event => {
       if (event.key === 'Escape') {
-        if (this.downloading || this.installing || this.force) return
+        if (this.busy || this.installing || this.force) return
         this.handleClose()
       }
     }
@@ -159,7 +179,7 @@ export default {
       }
     },
     async handlePrimary() {
-      if (this.installing || this.downloading) return
+      if (this.installing || this.busy) return
       if (this.downloaded) {
         this.$emit('close')
         return
@@ -167,33 +187,65 @@ export default {
       this.error = ''
       await this.startDownload()
     },
+    async fetchPackageInfo() {
+      const info = await fetchUpdateDownloadUrl({
+        token: this.update.token,
+        uuid: this.update.uuid
+      })
+      const downloadUrl = String(info?.downloadUrl || '').trim()
+      if (!downloadUrl) throw new Error('未获取到更新包下载地址，请稍后重试')
+      // 接口返回的文件大小单位为 KB
+      const fileSize = Number(info?.fileSize) > 0 ? Number(info.fileSize) * 1024 : 0
+      return {
+        downloadUrl,
+        fileName: String(info?.fileName || this.fileName || '').trim(),
+        fileSize,
+        installMode: normalizeInstallMode(info?.installMode)
+      }
+    },
     async startDownload() {
       const api = window.electronAPI
       if (!api?.downloadAndInstall) {
         this.error = '当前客户端不支持自动下载，请联系客服获取最新版本'
         return
       }
+      if (!this.update.uuid) {
+        this.error = '版本信息不完整，请重新检查更新'
+        return
+      }
       this.error = ''
-      this.status = 'downloading'
+      this.status = 'preparing'
       this.percent = 0
       this.received = 0
-      this.total = Number(this.update.fileSize) || 0
       try {
+        const pkg = await this.fetchPackageInfo()
+        this.fileName = pkg.fileName
+        this.packageSize = pkg.fileSize
+        this.installMode = pkg.installMode
+        // 下载进度以实际响应体的 content-length 为准，size 传 0 避免单位不一致导致校验失败
+        this.total = 0
+        this.status = 'downloading'
         await api.downloadAndInstall({
-          url: this.update.downloadUrl,
-          fileName: this.update.fileName,
-          size: Number(this.update.fileSize) || 0,
-          installMode: this.update.installMode || ''
+          url: pkg.downloadUrl,
+          fileName: pkg.fileName,
+          size: 0,
+          installMode: pkg.installMode || this.update.installMode || ''
         })
         this.percent = 100
         this.status = 'downloaded'
       } catch (error) {
         this.status = 'idle'
+        const code = Number(error?.code)
+        // 登录态失效时 request 层会清理登录信息并跳转登录页，这里同步关闭更新弹窗避免遮挡
+        if (code === 40100 || (code >= 40300 && code <= 40399)) {
+          this.$emit('close')
+          return
+        }
         this.error = error?.message || '下载失败，请检查网络后重试'
       }
     },
     handleClose() {
-      if (this.downloading || this.installing || this.force) return
+      if (this.busy || this.installing || this.force) return
       this.$emit('close')
     }
   }

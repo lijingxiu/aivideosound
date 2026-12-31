@@ -92,12 +92,6 @@
         @purchase="openPurchase"
       />
 
-      <PointPackPurchaseDialog
-        :visible="purchaseDialogVisible"
-        :point-left="pointLeft"
-        @update:visible="setPurchaseDialog"
-        @success="handlePurchaseSuccess"
-      />
     </div>
 
     <!-- 系统公告浮窗（右下角，可关闭） -->
@@ -110,13 +104,12 @@ import AppLogo from '@/components/common/AppLogo.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import HomeNotice from '@/components/common/HomeNotice.vue'
 import PointsDetailDialog from '@/components/user/PointsDetailDialog.vue'
-import PointPackPurchaseDialog from '@/components/user/PointPackPurchaseDialog.vue'
 import { fetchCurrentUser } from '@/api/user'
 import { openExternalUrl } from '@/utils/external'
 
 export default {
   name: 'AppLayout',
-  components: { AppLogo, AppIcon, HomeNotice, PointsDetailDialog, PointPackPurchaseDialog },
+  components: { AppLogo, AppIcon, HomeNotice, PointsDetailDialog },
   data() {
     return {
       activeMenu: 'quick-video-translate',
@@ -152,9 +145,6 @@ export default {
     pointsDialogVisible() {
       return this.$store.state.pointsDialog
     },
-    purchaseDialogVisible() {
-      return this.$store.state.purchaseDialog
-    },
     pointLeft() {
       return this.$store.getters.pointLeft
     },
@@ -178,7 +168,7 @@ export default {
       if (['subtitle-translate', 'subtitle-translate-create'].includes(this.$route.name)) return '提取视频字幕并自动翻译，生成字幕文件'
       if (this.$route.name === 'subtitle-erase') return '去除视频中的字幕与水印，生成无字幕视频'
       if (['video-audio-remove', 'video-audio-remove-create'].includes(this.$route.name)) return '一键去除视频中的背景音和音效'
-      return '视频翻译 / 配音 / 压制 一站式解决方案'
+      return '全自动视频翻译，一键完成翻译 / 配音 / 压制'
     },
     introUrl() {
       return this.$store.getters.introUrl || ''
@@ -196,6 +186,10 @@ export default {
   created() {
     this.syncActiveMenu()
     this.fetchHomeInfoIfNeeded()
+    this.$root.$on('open-app-tutorial', this.openTutorial)
+  },
+  beforeDestroy() {
+    this.$root.$off('open-app-tutorial', this.openTutorial)
   },
   methods: {
     // 首页（各主功能页）每次进入都要拉取最新公告/教程/API 文档地址；
@@ -287,10 +281,6 @@ export default {
     openPurchase() {
       this.setPointsDialog(false)
       this.setPurchaseDialog(true)
-    },
-    async handlePurchaseSuccess() {
-      this.$message.success('支付成功，积分已到账')
-      await this.refreshUser()
     },
     async refreshUser() {
       try {

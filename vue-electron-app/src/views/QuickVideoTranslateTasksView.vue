@@ -35,7 +35,7 @@
               <option value="1">成功</option>
               <option value="2">失败</option>
             </select>
-            <button class="refresh-button" :disabled="loading" aria-label="刷新" @click="loadTasks">↻</button>
+            <button class="refresh-button" :disabled="loading" @click="loadTasks">刷新</button>
           </div>
         </div>
 
@@ -893,9 +893,7 @@ $muted: #8993a1;
 }
 
 .refresh-button {
-  width: 32px;
-  padding: 0 !important;
-  font-size: 18px !important;
+  min-width: 52px;
 }
 
 .table-wrap {

@@ -1,5 +1,5 @@
 {
-  "name": "vue-electron-app",
+  "name": "qianyichuanyi",
   "version": "0.3.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,6 @@
     "preserve": "npm run build:jassub-assets",
     "prebuild": "npm run build:jassub-assets",
     "preelectron:serve": "npm run build:jassub-assets",
-    "server": "node server/index.js",
     "electron:serve": "cross-env NODE_ENV=development electron .",
     "electron:build": "npm run build && node -e \"const {execFileSync}=require('child_process'); execFileSync(require('ffmpeg-static'),['-version'],{stdio:'ignore'}); console.log('[ffmpeg] binary OK')\" && chmod +x node_modules/ffmpeg-static/ffmpeg && cross-env ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg --universal",
     "electron:build:win": "npm run build && node scripts/fetch-ffmpeg-win.js && cross-env ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ electron-builder --win nsis --x64",
