@@ -1,0 +1,150 @@
+vue-electron-app/src/views/QuickVideoTranslateView.vue
+  8a2b4e56dea26155 74-81
+vue-electron-app/src/components/project/AiVoiceLibrary.vue
+  0f1d3bb47ed1a01f 13,40,44,63,75,78
+vue-electron-app/src/views/VideoAudioRemoveCreateView.vue
+  8a2b4e56dea26155 130
+vue-electron-app/src/utils/md5.js
+  d3b9fe696e3a4926 1-98
+vue-electron-app/src/utils/updater.js
+  d3b9fe696e3a4926 5,63-68,71,74-75,77,79-82,84-88,135-141,153-154,156,160-161,166-171,184-187
+vue-electron-app/src/views/VideoAudioRemoveView.vue
+  8a2b4e56dea26155 76-83,308
+vue-electron-app/src/views/QuickSubtitleTranslateView.vue
+  8a2b4e56dea26155 108-113
+vue-electron-app/src/views/SubtitleEraseView.vue
+  8a2b4e56dea26155 81-88
+vue-electron-app/out/main/main.js
+  1129d7a886241275 712-716,755
+  8a2b4e56dea26155 22,260,302-303,328-329
+vue-electron-app/src/App.vue
+  8a2b4e56dea26155 6-11,53-54,60,68-73,119-132
+  d3b9fe696e3a4926 52,65-67,87-94
+vue-electron-app/src/views/QuickVideoTranslateTasksView.vue
+  8a2b4e56dea26155 38,896
+vue-electron-app/src/components/layout/AppLayout.vue
+  8a2b4e56dea26155 112,189-192
+  0f1d3bb47ed1a01f 171
+vue-electron-app/src/components/user/PointPackPurchaseDialog.vue
+  0f1d3bb47ed1a01f 81,201,216,748
+vue-electron-app/src/views/SubtitleEraseCreateView.vue
+  8a2b4e56dea26155 106-123,251
+vue-electron-app/src/components/common/UpdateDialog.vue
+  d3b9fe696e3a4926 48,56,68-73,88-91,103-108,119,123,132-134,137,162,182,190-205,212-215,217,221-227,229-232,238-243,248
+vue-electron-app/src/store/index.js
+  0f1d3bb47ed1a01f 8,81-86
+vue-electron-app/src/assets/styles/global.scss
+  8a2b4e56dea26155 61-73
+vue-electron-app/src/api/version.js
+  d3b9fe696e3a4926 2,4-12,14,16-25,27
+vue-electron-app/src/views/QuickVideoTranslateCreateView.vue
+  8a2b4e56dea26155 226,766-774
+  0f1d3bb47ed1a01f 124,344-345
+vue-electron-app/src/api/request.js
+  8a2b4e56dea26155 2,71,73-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "bzl_git_version": "0.1.58",
+  "base_commit_sha": "8dc9ca3e7487aaabb93948149a7faf5fa2a1f9ee",
+  "prompts": {
+    "0f1d3bb47ed1a01f": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "37c66818-8d7d-418e-b1b3-321a4fc4534b",
+        "model": "gpt-6.2-sol",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/37c66818-8d7d-418e-b1b3-321a4fc4534b/37c66818-8d7d-418e-b1b3-321a4fc4534b.jsonl",
+      "total_additions": 29,
+      "total_deletions": 22,
+      "accepted_lines": 21,
+      "overriden_lines": 0
+    },
+    "1129d7a886241275": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4b42acf5-137d-4185-a788-be93766be182",
+        "model": "claude-opus-5-5",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/4b42acf5-137d-4185-a788-be93766be182/4b42acf5-137d-4185-a788-be93766be182.jsonl",
+      "total_additions": 6,
+      "total_deletions": 0,
+      "accepted_lines": 6,
+      "overriden_lines": 0
+    },
+    "494db88e7ba9dec8": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "08d5455f-39bb-4d88-a77e-c13f44478e0a",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/08d5455f-39bb-4d88-a77e-c13f44478e0a/08d5455f-39bb-4d88-a77e-c13f44478e0a.jsonl",
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "53752ed73a669ed6": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "9ed1c86f-0e05-4f9d-8478-608c2c823032",
+        "model": "gpt-6.2-sol",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/9ed1c86f-0e05-4f9d-8478-608c2c823032/9ed1c86f-0e05-4f9d-8478-608c2c823032.jsonl",
+      "total_additions": 1,
+      "total_deletions": 1,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "5ecb2c659b89b5e1": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "967d32c0-e9f0-434d-9b19-101a243b142f",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/967d32c0-e9f0-434d-9b19-101a243b142f/967d32c0-e9f0-434d-9b19-101a243b142f.jsonl",
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "8a2b4e56dea26155": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "3828f21e-598e-438e-9370-a4675a6ee711",
+        "model": "gpt-6.2-sol",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/3828f21e-598e-438e-9370-a4675a6ee711/3828f21e-598e-438e-9370-a4675a6ee711.jsonl",
+      "total_additions": 137,
+      "total_deletions": 63,
+      "accepted_lines": 120,
+      "overriden_lines": 0
+    },
+    "d3b9fe696e3a4926": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4b42acf5-137d-4185-a788-be93766be182",
+        "model": "claude-opus-5-5-medium",
+        "ide": "cursor"
+      },
+      "human_author": "liqiang05",
+      "transcript_path": "/Users/administrator/.cursor/projects/Users-administrator-code-aivideosound-vue-electron-app/agent-transcripts/4b42acf5-137d-4185-a788-be93766be182/4b42acf5-137d-4185-a788-be93766be182.jsonl",
+      "total_additions": 249,
+      "total_deletions": 62,
+      "accepted_lines": 239,
+      "overriden_lines": 0
+    }
+  }
+}
